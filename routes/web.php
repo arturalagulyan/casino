@@ -2,22 +2,23 @@
 
 use App\Http\Controllers\Api\GameServerController;
 use App\Http\Controllers\ApolloController;
+use App\Http\Controllers\BooongoController;
+use App\Http\Controllers\CrashController;
+use App\Http\Controllers\DemoPlayController;
+use App\Http\Controllers\EgtController;
+use App\Http\Controllers\GameAssetController;
+use App\Http\Controllers\IgtController;
 use App\Http\Controllers\MerkurController;
 use App\Http\Controllers\MicrogamingController;
-use App\Http\Controllers\PlaysonController;
-use App\Http\Controllers\BooongoController;
-use App\Http\Controllers\PragmaticPlayController;
-use App\Http\Controllers\EgtController;
-use App\Http\Controllers\DemoPlayController;
-use App\Http\Controllers\GameAssetController;
-use App\Http\Controllers\PlaytechNgmController;
-use App\Http\Controllers\WazdanController;
-use App\Http\Controllers\IgtController;
 use App\Http\Controllers\NetEntController;
 use App\Http\Controllers\NovolineController;
 use App\Http\Controllers\PlayNGoController;
+use App\Http\Controllers\PlaysonController;
+use App\Http\Controllers\PlaytechNgmController;
+use App\Http\Controllers\PragmaticPlayController;
 use App\Http\Controllers\RoyalSpinPackAssetController;
 use App\Http\Controllers\RtpSimulationReportController;
+use App\Http\Controllers\WazdanController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -165,6 +166,25 @@ Route::match(['get', 'post'], 'wz/common/api.json', fn () => response()->json(['
  */
 Route::post('playson/{token}/engine', [PlaysonController::class, 'engine'])
     ->name('games.server.playson');
+
+/*
+ * Crash games (Aviator, JetX, Rocketman, Plinko): what each client asks its session
+ * host for over HTTP — the rounds themselves run on game:socket (CrashHub).
+ */
+Route::prefix('crash')->group(function () {
+    Route::get('{token}/sp/aviator_spribe/demo.php', [CrashController::class, 'aviatorConfig']);
+    Route::get('{token}/sp/aviator_spribe/empty.php', [CrashController::class, 'empty']);
+    Route::get('{token}/sg/negotiate.php', [CrashController::class, 'negotiate']);
+    Route::get('sg/start.php', [CrashController::class, 'start']);
+    Route::get('{token}/sg/start.php', [CrashController::class, 'start']);
+    Route::match(['get', 'post'], '{token}/sg/jetx_ssg/ws/{any}', [CrashController::class, 'empty'])->where('any', '.*');
+    Route::post('{token}/st/ws', [CrashController::class, 'graphql']);
+});
+// JetX's SignalR resolves start / abort against the page's origin, as Betboy's /sg/ host had them
+Route::get('sg/start.php', [CrashController::class, 'start']);
+Route::match(['get', 'post'], 'sg/abort.php', [CrashController::class, 'empty']);
+// Plinko's app loads its files from the host root, /st/_app/… (Betboy redirected them to its static host)
+Route::get('st/{path}', [CrashController::class, 'plinkoStatic'])->where('path', '(_app/.+|[\w.-]+\.(svg|js|css|png))');
 
 // Microgaming's classic shell POSTs its version check to the static host's commonStatic/validate.json
 Route::post('games/{code}/{path}', [GameAssetController::class, 'asset'])

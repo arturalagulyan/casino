@@ -8,9 +8,15 @@ use App\Services\GamePlay\Protocol\ApolloProtocol;
 use App\Services\GamePlay\Protocol\BooongoProtocol;
 use App\Services\GamePlay\Protocol\EgtProtocol;
 use App\Services\GamePlay\Protocol\IgtProtocol;
+use App\Services\GamePlay\Protocol\MerkurProtocol;
+use App\Services\GamePlay\Protocol\MicrogamingProtocol;
 use App\Services\GamePlay\Protocol\NetEntProtocol;
 use App\Services\GamePlay\Protocol\NovolineProtocol;
 use App\Services\GamePlay\Protocol\PlayNGoProtocol;
+use App\Services\GamePlay\Protocol\PlaysonProtocol;
+use App\Services\GamePlay\Protocol\PlaytechNgmProtocol;
+use App\Services\GamePlay\Protocol\PragmaticPlayProtocol;
+use App\Services\GamePlay\Protocol\WazdanProtocol;
 
 /**
  * The wire protocol a game's front-end bundle speaks to the server.
@@ -183,7 +189,7 @@ enum ClientProtocol: string
      * then `…/commands/commands` {gameActionId: INIT | PLAY | FINISH_GAME |
      * RISK_*}. Our page sets `serverURL=/merkur/{session}/engine?`. Spins are
      * served from an outcome library of rounds recorded on a Betboy demo
-     * session ({@see \App\Services\GamePlay\Protocol\MerkurProtocol}).
+     * session ({@see MerkurProtocol}).
      */
     case Merkur = 'merkur';
 
@@ -193,7 +199,7 @@ enum ClientProtocol: string
      * doCollect|doBonus|…`) → a flat `key=value&…` body. Our page sets
      * `gameService=/pragmatic/{session}/gameService`. Spins are served from an
      * outcome library of rounds recorded on a Betboy demo session
-     * ({@see \App\Services\GamePlay\Protocol\PragmaticPlayProtocol}). Not to
+     * ({@see PragmaticPlayProtocol}). Not to
      * be confused with {@see self::Pragmatic} / {@see self::PragmaticTumble} /
      * {@see self::PragmaticPayline}, the legacy re-implementations with our own maths.
      */
@@ -205,7 +211,7 @@ enum ClientProtocol: string
      * WebSocket, AES-encrypted with the client's default key. Our page's
      * WebSocket shim POSTs each frame to `/wazdan/{session}`. Spins are served
      * from an outcome library of rounds recorded on a Betboy demo session
-     * ({@see \App\Services\GamePlay\Protocol\WazdanProtocol}).
+     * ({@see WazdanProtocol}).
      */
     case Wazdan = 'wazdan';
 
@@ -216,7 +222,7 @@ enum ClientProtocol: string
      * (40021 CasinoSpinRequest → the game's spin response …). Our page's
      * WebSocket shim POSTs each message to `/playtech/{session}`. Spins are
      * served from an outcome library of rounds recorded on a Betboy demo
-     * session ({@see \App\Services\GamePlay\Protocol\PlaytechNgmProtocol}).
+     * session ({@see PlaytechNgmProtocol}).
      */
     case PlaytechNgm = 'playtech_ngm';
 
@@ -226,7 +232,7 @@ enum ClientProtocol: string
      * `/games/module/<mid>/client/<cid>/play` with an XML game packet wrapped in
      * JSON) — our page points it at /microgaming/{session}/engine?<path>. Spins
      * are served from an outcome library of rounds recorded on a Betboy demo
-     * session ({@see \App\Services\GamePlay\Protocol\MicrogamingProtocol}).
+     * session ({@see MicrogamingProtocol}).
      */
     case Microgaming = 'microgaming';
 
@@ -236,9 +242,17 @@ enum ClientProtocol: string
      * freespin, …) to its `server_url` — our page names
      * /playson/{session}/engine. Spins are served from an outcome library of
      * rounds recorded on a Betboy demo session
-     * ({@see \App\Services\GamePlay\Protocol\PlaysonProtocol}).
+     * ({@see PlaysonProtocol}).
      */
     case Playson = 'playson';
+
+    /**
+     * Betboy's "Crash Games" — Aviator, JetX, Rocketman (multiplier rounds
+     * run live on game:socket, one table per player, each client's own wire:
+     * SmartFox / SignalR / Socket.IO, see App\Services\GamePlay\Crash\CrashHub)
+     * and Plinko (GraphQL over HTTP). Template bonus_config.crash.kind says which.
+     */
+    case Crash = 'crash';
 
     public function label(): string
     {
@@ -264,6 +278,7 @@ enum ClientProtocol: string
             self::PlaytechNgm => 'Playtech NGM (Socket.IO shim → HTTP)',
             self::Microgaming => 'Microgaming Titan (Veyron XML packets over HTTP)',
             self::Playson => 'Playson (XML over HTTP)',
+            self::Crash => 'Crash games (live rounds on game:socket / GraphQL)',
         };
     }
 

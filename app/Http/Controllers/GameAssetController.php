@@ -221,6 +221,36 @@ class GameAssetController extends Controller
                 ->header('Content-Type', 'text/html');
         }
 
+        // Crash games (Aviator, JetX, Rocketman, Plinko): Betboy's launch page, its
+        // static host named {{CRASH_ROOT}}, its session host {{CRASH_SESSION}} (ours:
+        // /crash/{session}, see CrashController) and its game socket {{CRASH_SOCKET}}
+        // (game:socket, path /crash/{session} — see CrashHub). A socket the client
+        // builds on the page's own host (JetX's SignalR) is pointed at game:socket;
+        // Plinko's GraphQL subscription socket (balances, races) is answered in the page.
+        if ($config->clientProtocol() === ClientProtocol::Crash) {
+            $s = config('games.socket');
+            $socketBase = $s['scheme'].'://'.$s['public_host'].':'.$s['public_port'].rtrim((string) $s['path'], '/');
+            $html = str_replace(['{{CRASH_ROOT}}', '{{CRASH_SESSION}}', '{{CRASH_SOCKET}}', '{{CRASH_TOKEN}}'],
+                [url("/games/{$code}~v{$bundle->version}").'/', url("/crash/{$session->token}"), "{$socketBase}/crash/{$session->token}", $session->token], $html);
+            $base = json_encode($socketBase);
+            $inject = "<script>(function(){var R=window.WebSocket,S={$base};"
+                .'function G(u){var t=this;t.url=u;t.readyState=0;t.protocol="graphql-transport-ws";t.extensions="";t.bufferedAmount=0;'
+                .'setTimeout(function(){t.readyState=1;t._e("open",{type:"open"});},0);}'
+                .'G.prototype._e=function(n,ev){ev.target=this;this["on"+n]&&this["on"+n](ev);(this._h&&this._h[n]||[]).forEach(function(f){f(ev);});};'
+                .'G.prototype.addEventListener=function(n,f){this._h=this._h||{};(this._h[n]=this._h[n]||[]).push(f);};'
+                .'G.prototype.removeEventListener=function(n,f){if(this._h&&this._h[n])this._h[n]=this._h[n].filter(function(x){return x!==f;});};'
+                .'G.prototype.send=function(d){var t=this,m;try{m=JSON.parse(d);}catch(e){return;}var r=m.type==="connection_init"?{type:"connection_ack"}:m.type==="ping"?{type:"pong"}:null;'
+                .'if(r)setTimeout(function(){t.readyState===1&&t._e("message",{type:"message",data:JSON.stringify(r)});},0);};'
+                .'G.prototype.close=function(){if(this.readyState===3)return;this.readyState=3;var t=this;setTimeout(function(){t._e("close",{type:"close",code:1000,reason:"",wasClean:true});},0);};'
+                .'G.CONNECTING=0;G.OPEN=1;G.CLOSING=2;G.CLOSED=3;'
+                .'function W(u,p){u=String(u);if(/\/crash\/[A-Za-z0-9]+\/st\/ws(\?|$)/.test(u))return new G(u);'
+                .'var m=u.match(/^wss?:\/\/[^\/]+(\/crash\/.*)$/);if(m&&u.indexOf(S)!==0)u=S+m[1];return p===undefined?new R(u):new R(u,p);}'
+                .'W.CONNECTING=0;W.OPEN=1;W.CLOSING=2;W.CLOSED=3;W.prototype=R.prototype;window.WebSocket=W;})();</script>';
+
+            return response($this->injectHead($html, $inject.$this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
         // Merkur (Edict): the launcher (iframe2.html, base /mk/commonStatic2/)
         // reads `game`, `lang`, `serverURL` and `session` off its URL — split on
         // `&` and `=` without decoding, so they go in as they are. serverURL is

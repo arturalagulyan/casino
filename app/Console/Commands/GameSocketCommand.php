@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\GamePlay\Crash\CrashHub;
 use App\Services\GamePlay\JackpotChannel;
 use App\Services\GamePlay\SocketServer;
 use Illuminate\Console\Command;
@@ -37,7 +38,7 @@ class GameSocketCommand extends Command
 
     protected $description = 'Run the one WebSocket server for all socket-based game front-ends';
 
-    public function handle(SocketServer $server, JackpotChannel $jackpots): int
+    public function handle(SocketServer $server, JackpotChannel $jackpots, CrashHub $crash): int
     {
         $host = (string) config('games.socket.host', '0.0.0.0');
         $port = (int) config('games.socket.port', 2087);
@@ -79,7 +80,28 @@ class GameSocketCommand extends Command
 
         $worker->onWorkerStop = fn (Worker $w) => $this->log("worker {$w->id} stopping");
 
-        $worker->onMessage = function (TcpConnection $conn, $data) use ($server, $jackpots) {
+        // crash games (Aviator, JetX, Rocketman): a table per socket, its own wire — see CrashHub
+        $worker->onWebSocketConnected = function (TcpConnection $conn, $request) use ($crash) {
+            try {
+                $crash->connect($conn, (string) $request->uri());
+            } catch (Throwable $e) {
+                report($e);
+                $this->log('crash connect error: '.$e->getMessage());
+            }
+        };
+
+        $worker->onMessage = function (TcpConnection $conn, $data) use ($server, $jackpots, $crash) {
+            try {
+                if ($crash->message($conn, (string) $data)) {
+                    return;
+                }
+            } catch (Throwable $e) {
+                report($e);
+                $this->log('crash error: '.$e->getMessage());
+
+                return;
+            }
+
             $decoded = json_decode((string) $data, true);
 
             if ($jackpots->isChannelMessage($decoded)) {
@@ -95,7 +117,12 @@ class GameSocketCommand extends Command
             }
         };
 
-        $worker->onClose = function (TcpConnection $conn) use ($server, $jackpots) {
+        $worker->onClose = function (TcpConnection $conn) use ($server, $jackpots, $crash) {
+            try {
+                $crash->close($conn);
+            } catch (Throwable $e) {
+                report($e);
+            }
             $jackpots->unsubscribe($conn);
             $server->unbind($conn->id);
         };
