@@ -113,6 +113,7 @@ class CrashTable
                 }
             }
             $this->remember($this->crashX);
+            $this->settled();
         }
     }
 
@@ -346,6 +347,7 @@ class CrashTable
             }
         }
         $this->remember($this->crashX);
+        $this->settled();
         $this->wire->crashed($this, $this->crashX);
         $this->timers[] = $this->clock->after($this->wire->timings()->pause, fn () => $this->openBetting());
     }
@@ -362,6 +364,31 @@ class CrashTable
         $history = $this->history(50);
         array_unshift($history, ['round' => $this->round, 'x' => $x]);
         Cache::forever($this->key('history'), array_slice($history, 0, 50));
+    }
+
+    /**
+     * The player's settled bets, oldest first (the "My Bets" lists).
+     *
+     * @return list<array{round: int, slot: int, stake: float, x: float, win: float, crash: float, at: string}>
+     */
+    public function myBets(int $n = 24): array
+    {
+        return array_slice((array) (Cache::get($this->key('bets')) ?? []), -$n);
+    }
+
+    /** This round's taken bets into the player's bet history. */
+    private function settled(): void
+    {
+        $rows = [];
+        foreach ($this->bets as $bet) {
+            if ($bet->round === $this->round && in_array($bet->status, [CrashBet::CASHED, CrashBet::LOST], true)) {
+                $rows[] = ['round' => $this->round, 'slot' => $bet->slot, 'stake' => $bet->stake, 'x' => $bet->x,
+                    'win' => $bet->win, 'crash' => $this->crashX, 'at' => now()->toIso8601ZuluString('millisecond')];
+            }
+        }
+        if ($rows !== []) {
+            Cache::forever($this->key('bets'), array_slice(array_merge($this->myBets(50), $rows), -50));
+        }
     }
 
     private function lastX(): float

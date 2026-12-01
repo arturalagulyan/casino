@@ -124,7 +124,7 @@ final class JetxWire implements CrashWire
 
         return ['SocketInfo' => $socket, 'PlayerInfo' => $this->player($table), 'IsFinnished' => $crashed,
             'Coefficient' => $crashed ? $table->multiplier() : null, 'MaxCashoutCoeff' => 20000,
-            'Last24ClientSpins' => [], 'Last100Spins' => $spins, 'ShowPlayerBets' => true,
+            'Last24ClientSpins' => $this->clientSpins($table), 'Last100Spins' => $spins, 'ShowPlayerBets' => true,
             'TopDailyBigWins' => [], 'TopWeeklyBigWins' => [], 'TopMonthlyBigWins' => [], 'TopDailyHugeWins' => [], 'TopWeeklyHugeWins' => [],
             'TopMonthlyHugeWins' => [], 'TopDailyCoeffs' => [], 'TopWeeklyCoeffs' => [], 'TopMonthlyCoeffs' => [],
             'CurrentSpinHash' => $table->wireState['hash'] ?? '', 'CurrentDateTime' => now()->toIso8601ZuluString('millisecond'),
@@ -208,12 +208,32 @@ final class JetxWire implements CrashWire
     private function players(CrashTable $table, string $kind, CrashBet $bet): void
     {
         $s = $table->setup();
-        $name = mb_strlen($s['user']) > 2 ? mb_substr($s['user'], 0, 1).'***'.mb_substr($s['user'], -2) : $s['user'];
-        $x = $kind === 'c' ? $bet->x : 0;
-        $win = $kind === 'c' ? $bet->win : 0;
-        $a = implode('_', [$name, sprintf('%.12F', $bet->stake / self::RATE), sprintf('%.2F', $bet->stake), $x,
-            $win > 0 ? sprintf('%.12F', $win / self::RATE) : 0, $table->wireState['counter'] ?? '', $bet->slot, ' ', 2]);
+        $a = implode('_', [$this->name($table), sprintf('%.12F', $bet->stake / self::RATE), sprintf('%.2F', $bet->stake),
+            $kind === 'c' ? $bet->x : 0, $kind === 'c' && $bet->win > 0 ? sprintf('%.12F', $bet->win / self::RATE) : 0,
+            $table->wireState['counter'] ?? '', $bet->slot, $s['currency'], 2]);
         $this->push($table, 'g', [['M' => $kind, 'I' => ['a' => $a]]]);
+    }
+
+    /**
+     * The player's name as the players list shows it: the client splits its
+     * rows on `_`, so none may be in it.
+     */
+    private function name(CrashTable $table): string
+    {
+        $u = trim(str_replace('_', '', $table->setup()['user'])) ?: 'Player';
+
+        return mb_strlen($u) > 2 ? mb_substr($u, 0, 1).'***'.mb_substr($u, -2) : $u.'***';
+    }
+
+    /** @return list<array<string, mixed>> the player's last bets, oldest first ("My Bets") */
+    private function clientSpins(CrashTable $table): array
+    {
+        $s = $table->setup();
+
+        return array_map(fn (array $b) => ['ClientName' => $this->name($table), 'SpinNumber' => $b['round'], 'BetAmount' => $b['stake'],
+            'WonAmount' => $b['win'], 'CashoutCoefficient' => $b['x'], 'Coefficient' => (float) $b['crash'], 'Bets' => null, 'Balance' => 0,
+            'SpinDate' => $b['at'], 'SpinTimeParsed' => substr($b['at'], 11, 8),
+            'Currency' => ['CurrencyCode' => $s['currency'], 'CurrencySymbol' => '', 'FractionDigit' => 2]], $table->myBets(24));
     }
 
     private function push(CrashTable $table, string $method, array $args): void
