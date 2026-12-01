@@ -243,7 +243,7 @@ class GameAssetController extends Controller
                 .'if(r)setTimeout(function(){t.readyState===1&&t._e("message",{type:"message",data:JSON.stringify(r)});},0);};'
                 .'G.prototype.close=function(){if(this.readyState===3)return;this.readyState=3;var t=this;setTimeout(function(){t._e("close",{type:"close",code:1000,reason:"",wasClean:true});},0);};'
                 .'G.CONNECTING=0;G.OPEN=1;G.CLOSING=2;G.CLOSED=3;'
-                .'function W(u,p){u=String(u);if(/\/crash\/[A-Za-z0-9]+\/st\/ws(\?|$)/.test(u))return new G(u);'
+                .'function W(u,p){u=String(u);if(/\/st\/ws(\?|$)/.test(u))return new G(u);'
                 .'var m=u.match(/^wss?:\/\/[^\/]+(\/crash\/.*)$/);if(m&&u.indexOf(S)!==0)u=S+m[1];return p===undefined?new R(u):new R(u,p);}'
                 .'W.CONNECTING=0;W.OPEN=1;W.CLOSING=2;W.CLOSED=3;W.prototype=R.prototype;window.WebSocket=W;})();</script>';
 
