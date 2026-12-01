@@ -230,6 +230,16 @@ enum ClientProtocol: string
      */
     case Microgaming = 'microgaming';
 
+    /**
+     * Playson's HTML5 games as Betboy serves them: the client POSTs
+     * `<client command="…">` XML messages (connect, reconnect, bet, bonus,
+     * freespin, …) to its `server_url` — our page names
+     * /playson/{session}/engine. Spins are served from an outcome library of
+     * rounds recorded on a Betboy demo session
+     * ({@see \App\Services\GamePlay\Protocol\PlaysonProtocol}).
+     */
+    case Playson = 'playson';
+
     public function label(): string
     {
         return match ($this) {
@@ -253,6 +263,7 @@ enum ClientProtocol: string
             self::Wazdan => 'Wazdan (WebSocket shim → HTTP)',
             self::PlaytechNgm => 'Playtech NGM (Socket.IO shim → HTTP)',
             self::Microgaming => 'Microgaming Titan (Veyron XML packets over HTTP)',
+            self::Playson => 'Playson (XML over HTTP)',
         };
     }
 

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Fx;
 use App\Services\GamePlay\GameConfig;
 use App\Services\GamePlay\NetEnt\NetEntCurrencyFile;
+use App\Services\GamePlay\Playson\PlaysonMirror;
 use App\Services\GamePlay\Playtech\PlaytechMirror;
 use App\Services\GamePlay\Protocol\GamePlatformLobby;
 use App\Services\GamePlay\Wazdan\WazdanLiveClient;
@@ -197,6 +198,24 @@ class GameAssetController extends Controller
             // any `.php` path to fastcgi, so it goes without (page() answers it with the recorded reply)
             $html = str_replace('"/validate/validate.php"', '"/validate/validate"', $html);
             $html = str_replace(['{{MG_STATIC}}', '{{MG_SESSION}}'], [$static, url("/microgaming/{$session->token}")], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html');
+        }
+
+        // Playson: our page (Betboy's launch page, see PlaysonMirror) names the game's
+        // folder {{PS_BASE}}, the bundle's root {{PS_ROOT}} and the game server
+        // {{PS_SERVER}} — ours: the client POSTs its XML to /playson/{session}/engine
+        if ($config->clientProtocol() === ClientProtocol::Playson) {
+            $folder = (string) ($config->bonusConfig()['playson']['game'] ?? '');
+            $root = url("/games/{$code}~v{$bundle->version}").'/';
+            $html = str_replace(['{{PS_BASE}}', '{{PS_ROOT}}', '{{PS_SERVER}}'],
+                [$root."games/{$folder}/", $root, url("/playson/{$session->token}/engine")], $html);
+            // Betboy hands every device `platform=desk`, which pins the desktop layout; on a phone
+            // or tablet `mob` lets the client lay out by the screen (portrait included)
+            if (preg_match('/Mobi|Android|iPhone|iPad|iPod/i', (string) $request->userAgent())) {
+                $html = str_replace(['platform=desk', '"platform": "desk"'], ['platform=mob', '"platform": "mob"'], $html);
+            }
 
             return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
                 ->header('Content-Type', 'text/html');
@@ -570,6 +589,13 @@ class GameAssetController extends Controller
         // the shared store, not in each bundle — see WazdanMirror
         if (! $rel && $template->client_protocol === ClientProtocol::Wazdan
             && ($file = WazdanMirror::shared($path)) !== null) {
+            return response()->file($file, ['Content-Type' => $this->mimeType($path) ?? (mime_content_type($file) ?: 'application/octet-stream'),
+                'Cache-Control' => 'public, max-age=86400']);
+        }
+
+        // Playson: the platform's resources (`games/<game>/res/<bundle>/<sha256>.<ext>` of
+        // its "common" bundles) live once in the shared store, not in each bundle — see PlaysonMirror
+        if (! $rel && $template->client_protocol === ClientProtocol::Playson && ($file = PlaysonMirror::shared($path)) !== null) {
             return response()->file($file, ['Content-Type' => $this->mimeType($path) ?? (mime_content_type($file) ?: 'application/octet-stream'),
                 'Cache-Control' => 'public, max-age=86400']);
         }

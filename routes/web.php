@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\GameServerController;
 use App\Http\Controllers\ApolloController;
 use App\Http\Controllers\MerkurController;
 use App\Http\Controllers\MicrogamingController;
+use App\Http\Controllers\PlaysonController;
 use App\Http\Controllers\BooongoController;
 use App\Http\Controllers\PragmaticPlayController;
 use App\Http\Controllers\EgtController;
@@ -158,6 +159,12 @@ Route::match(['get', 'post'], 'wz/common/envelope.json', fn () => response()->no
 Route::post('playtech/{token}', [PlaytechNgmController::class, 'message'])
     ->name('games.server.playtech');
 Route::match(['get', 'post'], 'wz/common/api.json', fn () => response()->json(['status' => 'ok']));   // its diag_url
+
+/*
+ * Playson: the client POSTs its `<client command=…>` XML to `server_url` = /playson/{session}/engine.
+ */
+Route::post('playson/{token}/engine', [PlaysonController::class, 'engine'])
+    ->name('games.server.playson');
 
 // Microgaming's classic shell POSTs its version check to the static host's commonStatic/validate.json
 Route::post('games/{code}/{path}', [GameAssetController::class, 'asset'])
