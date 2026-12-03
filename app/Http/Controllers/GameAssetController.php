@@ -221,6 +221,17 @@ class GameAssetController extends Controller
                 ->header('Content-Type', 'text/html');
         }
 
+        // Igrosoft: our page (Betboy's launch page, see IgrosoftMirror) names the bundle's
+        // root {{IG_ROOT}} (its <base>) and the game server {{IG_SERVER}} — ours: the
+        // client POSTs to /igrosoft/{session}/spin?<game>/<token>/<cmd>
+        if ($config->clientProtocol() === ClientProtocol::Igrosoft) {
+            $html = str_replace(['{{IG_ROOT}}', '{{IG_SERVER}}'],
+                [url("/games/{$code}~v{$bundle->version}").'/', url("/igrosoft/{$session->token}/spin").'?'], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
         // Crash games (Aviator, JetX, Rocketman, Plinko): Betboy's launch page, its
         // static host named {{CRASH_ROOT}}, its session host {{CRASH_SESSION}} (ours:
         // /crash/{session}, see CrashController) and its game socket {{CRASH_SOCKET}}

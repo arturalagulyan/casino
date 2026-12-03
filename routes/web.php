@@ -13,6 +13,7 @@ use App\Http\Controllers\MicrogamingController;
 use App\Http\Controllers\NetEntController;
 use App\Http\Controllers\NovolineController;
 use App\Http\Controllers\PlayNGoController;
+use App\Http\Controllers\IgrosoftController;
 use App\Http\Controllers\PlaysonController;
 use App\Http\Controllers\PlaytechNgmController;
 use App\Http\Controllers\PragmaticPlayController;
@@ -166,6 +167,13 @@ Route::match(['get', 'post'], 'wz/common/api.json', fn () => response()->json(['
  */
 Route::post('playson/{token}/engine', [PlaysonController::class, 'engine'])
     ->name('games.server.playson');
+
+/*
+ * Igrosoft: the client POSTs `{"req-id":…}` JSON to `server` + `<game>/<token>/<cmd>`,
+ * server = /igrosoft/{session}/spin? — the command rides in the query string.
+ */
+Route::post('igrosoft/{token}/spin', [IgrosoftController::class, 'spin'])
+    ->name('games.server.igrosoft');
 
 /*
  * Crash games (Aviator, JetX, Rocketman, Plinko): what each client asks its session

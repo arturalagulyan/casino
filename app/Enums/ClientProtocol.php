@@ -13,6 +13,7 @@ use App\Services\GamePlay\Protocol\MicrogamingProtocol;
 use App\Services\GamePlay\Protocol\NetEntProtocol;
 use App\Services\GamePlay\Protocol\NovolineProtocol;
 use App\Services\GamePlay\Protocol\PlayNGoProtocol;
+use App\Services\GamePlay\Protocol\IgrosoftProtocol;
 use App\Services\GamePlay\Protocol\PlaysonProtocol;
 use App\Services\GamePlay\Protocol\PlaytechNgmProtocol;
 use App\Services\GamePlay\Protocol\PragmaticPlayProtocol;
@@ -254,6 +255,16 @@ enum ClientProtocol: string
      */
     case Crash = 'crash';
 
+    /**
+     * Igrosoft's HTML5 games as Betboy serves them (Crazy Monkey, Fruit
+     * Cocktail, …): the client POSTs `{"req-id":…}` JSON to its `server` +
+     * `<game>/<token>/<cmd>` (init, start, finish, risk, meta, …) — our page
+     * names /igrosoft/{session}/spin?. A round (bonus games and free games
+     * included) is one `start` reply, served from an outcome library recorded
+     * on a Betboy demo session ({@see IgrosoftProtocol}).
+     */
+    case Igrosoft = 'igrosoft';
+
     public function label(): string
     {
         return match ($this) {
@@ -279,6 +290,7 @@ enum ClientProtocol: string
             self::Microgaming => 'Microgaming Titan (Veyron XML packets over HTTP)',
             self::Playson => 'Playson (XML over HTTP)',
             self::Crash => 'Crash games (live rounds on game:socket / GraphQL)',
+            self::Igrosoft => 'Igrosoft (JSON over HTTP)',
         };
     }
 
