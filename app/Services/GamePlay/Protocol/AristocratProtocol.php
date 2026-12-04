@@ -145,7 +145,7 @@ class AristocratProtocol
                 'shown' => (int) ($g['shown'] ?? 0) + intdiv((int) ($reply['win'] ?? 0), max(1, (int) ($g['bet'] ?? 1))),
                 'collectable' => $queue === [] ? round(((int) ($reply['win'] ?? 0)) / 100, 2) : 0.0, 'cards' => []])]);
 
-            return array_merge($reply, ['balance' => $this->cents($context->balance() - $pending)]);
+            return array_merge(self::mend($reply), ['balance' => $this->cents($context->balance() - $pending)]);
         }
 
         $cfg = $this->config($context);
@@ -174,7 +174,7 @@ class AristocratProtocol
             'reqs' => array_slice(array_column($round->steps, 'req'), 1), 'shown' => intdiv((int) ($first['win'] ?? 0), max(1, $bet)),
             'collectable' => $replies === [] ? round(((int) ($first['win'] ?? 0)) / 100, 2) : 0.0, 'cards' => []]]);
 
-        return array_merge($first, ['balance' => $this->cents($context->balance() - $pending)]);
+        return array_merge(self::mend($first), ['balance' => $this->cents($context->balance() - $pending)]);
     }
 
     /**
@@ -285,6 +285,23 @@ class AristocratProtocol
         $g = (array) ($context->stateGet('aristocrat') ?? []);
 
         return $this->cents($context->balance() - (($g['queue'] ?? []) !== [] ? (float) ($g['pending'] ?? 0) : 0.0));
+    }
+
+    /**
+     * Betboy sometimes sends features.bonus = null in a free-spin reply; Werewolf Wild's client
+     * reads bonus.length during free spins and stops the round there. An empty list is what it means.
+     *
+     * @param  array<string, mixed>  $reply
+     * @return array<string, mixed>
+     */
+    private static function mend(array $reply): array
+    {
+        if (is_array($reply['features'] ?? null) && array_key_exists('bonus', $reply['features']) && $reply['features']['bonus'] === null
+            && (int) ($reply['freeSpin']['total'] ?? 0) > 0) {
+            $reply['features']['bonus'] = [];
+        }
+
+        return $reply;
     }
 
     /**

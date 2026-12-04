@@ -27,6 +27,17 @@ class AristocratMirror
 
     private const int CONCURRENCY = 12;
 
+    /**
+     * Betboy's client bugs, fixed in the mirrored files: path (in the bundle) => [search => replace].
+     * Jaguar Mist: freeSpin.data is {} until the engine's free-spin screen first opens, but the trigger
+     * spin's win animation can loop over freeSpin.data.xWin before that — the round stops there.
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const array CLIENT_FIXES = [
+        'ah/aristocrat/jaguar_mist/js/expand.js' => ['i<freeSpin.data.xWin.length;' => 'i<(freeSpin.data.xWin||[]).length;'],
+    ];
+
     private int $fetched = 0;
 
     /** @var list<string> */
@@ -79,6 +90,11 @@ class AristocratMirror
             }
         }
         $this->fetch(array_keys($more), $outDir);
+        foreach (self::CLIENT_FIXES as $rel => $fixes) {
+            if (is_file("{$outDir}/{$rel}")) {
+                File::put("{$outDir}/{$rel}", strtr((string) file_get_contents("{$outDir}/{$rel}"), $fixes));
+            }
+        }
 
         // 2. the page: the hosts left for play() to fill in
         if ($cocos) {
