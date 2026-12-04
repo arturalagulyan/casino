@@ -232,6 +232,76 @@ class GameAssetController extends Controller
                 ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
         }
 
+        // Gaminator: our page (Betboy's launch page, see GaminatorMirror) names the bundle's
+        // root {{GM_ROOT}} (its <base> is the game's folder in it) and the game server
+        // {{GM_SERVER}} — ours: the client GETs /gaminator/{session}/spin?params=…
+        if ($config->clientProtocol() === ClientProtocol::Gaminator) {
+            $html = str_replace(['{{GM_ROOT}}', '{{GM_SERVER}}'],
+                [url("/games/{$code}~v{$bundle->version}").'/', url("/gaminator/{$session->token}/spin")], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // Aristocrat: our page (see AristocratMirror) names the bundle's root {{AR_ROOT}},
+        // its origin-relative path {{AR_PATH}} and the game server — ours,
+        // /aristocrat/{session}/spin: as {{AR_SERVER}} + {{AR_SESSION}} (*_html, put in
+        // the query string the loader reads) or {{AR_WZ}} (*_at: 6 characters + base64)
+        if ($config->clientProtocol() === ClientProtocol::Aristocrat) {
+            $server = url("/aristocrat/{$session->token}/spin");
+            $root = url("/games/{$code}~v{$bundle->version}").'/';
+            $html = str_replace(['{{AR_ROOT}}', '{{AR_PATH}}', '{{AR_SERVER}}', '{{AR_SESSION}}', '{{AR_WZ}}'],
+                [$root, (string) parse_url($root, PHP_URL_PATH), $server, $session->token, 'LmFyaX'.base64_encode($server)], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // Quickspin: our page (see QuickspinMirror) names the bundle's root {{QS_ROOT}} and
+        // the query string its scripts read {{QS_QUERY}} — SESSION is ours,
+        // /quickspin/{session}/engine? (the client appends its paths), reels its reels.js
+        if ($config->clientProtocol() === ClientProtocol::Quickspin) {
+            $root = url("/games/{$code}~v{$bundle->version}").'/';
+            $qs = (array) ($template->bonus_config['quickspin'] ?? []);
+            $query = 'SESSION='.url("/quickspin/{$session->token}/engine").'?&'.http_build_query(array_merge((array) ($qs['params'] ?? []), [
+                'reels' => $root.'qso/'.($qs['game_key'] ?? '').'/reels.js', 'moneymode' => 'real', 'lang' => 'en',
+            ]));
+            $html = str_replace(['{{QS_ROOT}}', '{{QS_QUERY}}'], [$root, $query], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // NextGen (Aristocrat on NextGen's client): our page (wrapper.html, see NextgenMirror)
+        // names the bundle's root {{NG_ROOT}} and its query string {{NG_QUERY}} — nyxroot is
+        // our game server, /nextgen/{session}/spin (scheme-less; `secure` picks https)
+        if ($config->clientProtocol() === ClientProtocol::Nextgen) {
+            $root = url("/games/{$code}~v{$bundle->version}").'/';
+            $server = url("/nextgen/{$session->token}/spin");
+            $ng = (array) ($template->bonus_config['nextgen'] ?? []);
+            // the wrapper reads its parameters raw (gup: not URL-decoded) — nyxroot as Betboy writes it, host/path
+            $query = 'token='.$session->token.'@1&language=en&currency=NAN&type=nextgen&gamename='.($ng['game'] ?? '')
+                .'&lobbyurl=javascript:history.back()&nyxroot='.preg_replace('#^https?://#', '', $server)
+                .'&secure='.(str_starts_with($server, 'https') ? 'true' : 'false').'&title='.rawurlencode((string) $template->title);
+            $html = str_replace(['{{NG_ROOT}}', '{{NG_QUERY}}'], [$root, $query], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // rpls (Aristocrat's Pompeii, Wild Splash): our page (wrapper2.html, see RplsMirror) names
+        // the bundle's root {{RP_ROOT}} and its query string {{RP_QUERY}} — server is ours,
+        // /rpls/{session}/ (the adapter POSTs to it + ah/spin.php?action=…)
+        if ($config->clientProtocol() === ClientProtocol::Rpls) {
+            $rp = (array) ($template->bonus_config['rpls'] ?? []);
+            $query = 'game='.($rp['game'] ?? '').'&server='.url("/rpls/{$session->token}").'/&currency=.&kf=1&kf_list='
+                .implode(',', (array) ($rp['bets'] ?? [1])).'&language=en&token='.$session->token;
+            $html = str_replace(['{{RP_ROOT}}', '{{RP_QUERY}}'], [url("/games/{$code}~v{$bundle->version}").'/', $query], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
         // Crash games (Aviator, JetX, Rocketman, Plinko): Betboy's launch page, its
         // static host named {{CRASH_ROOT}}, its session host {{CRASH_SESSION}} (ours:
         // /crash/{session}, see CrashController) and its game socket {{CRASH_SOCKET}}

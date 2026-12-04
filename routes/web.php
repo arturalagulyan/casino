@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\GameServerController;
 use App\Http\Controllers\ApolloController;
+use App\Http\Controllers\AristocratController;
 use App\Http\Controllers\BooongoController;
 use App\Http\Controllers\CrashController;
 use App\Http\Controllers\DemoPlayController;
@@ -11,13 +12,17 @@ use App\Http\Controllers\IgtController;
 use App\Http\Controllers\MerkurController;
 use App\Http\Controllers\MicrogamingController;
 use App\Http\Controllers\NetEntController;
+use App\Http\Controllers\NextgenController;
 use App\Http\Controllers\NovolineController;
 use App\Http\Controllers\PlayNGoController;
+use App\Http\Controllers\GaminatorController;
 use App\Http\Controllers\IgrosoftController;
 use App\Http\Controllers\PlaysonController;
 use App\Http\Controllers\PlaytechNgmController;
 use App\Http\Controllers\PragmaticPlayController;
+use App\Http\Controllers\QuickspinController;
 use App\Http\Controllers\RoyalSpinPackAssetController;
+use App\Http\Controllers\RplsController;
 use App\Http\Controllers\RtpSimulationReportController;
 use App\Http\Controllers\WazdanController;
 use Illuminate\Support\Facades\Route;
@@ -174,6 +179,41 @@ Route::post('playson/{token}/engine', [PlaysonController::class, 'engine'])
  */
 Route::post('igrosoft/{token}/spin', [IgrosoftController::class, 'spin'])
     ->name('games.server.igrosoft');
+
+/*
+ * Gaminator: the client GETs `serverUrl?params={"command":…}`, serverUrl =
+ * /gaminator/{session}/spin.
+ */
+Route::get('gaminator/{token}/spin', [GaminatorController::class, 'spin'])
+    ->name('games.server.gaminator');
+
+/*
+ * Aristocrat: the client form-POSTs `cmd=…&session=…` to its server (also with
+ * the command in the query string), server = /aristocrat/{session}/spin.
+ */
+Route::match(['get', 'post'], 'aristocrat/{token}/spin', [AristocratController::class, 'spin'])
+    ->name('games.server.aristocrat');
+
+/*
+ * Quickspin: the client POSTs JSON to SESSION + `/game/play/` etc., SESSION =
+ * /quickspin/{session}/engine? — the path rides in the query string.
+ */
+Route::match(['get', 'post'], 'quickspin/{token}/engine', [QuickspinController::class, 'engine'])
+    ->name('games.server.quickspin');
+
+/*
+ * NextGen (Aristocrat on NextGen's client): `<gdmRequest>` XML POSTed to the
+ * page's nyxroot, /nextgen/{session}/spin.
+ */
+Route::post('nextgen/{token}/spin', [NextgenController::class, 'spin'])
+    ->name('games.server.nextgen');
+
+/*
+ * rpls (Aristocrat's Pompeii, Wild Splash): JSON POSTed to `<server>/ah/spin.php?action=…`,
+ * server = /rpls/{session}/.
+ */
+Route::post('rpls/{token}/ah/spin.php', [RplsController::class, 'spin'])
+    ->name('games.server.rpls');
 
 /*
  * Crash games (Aviator, JetX, Rocketman, Plinko): what each client asks its session

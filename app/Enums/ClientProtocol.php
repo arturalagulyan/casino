@@ -11,12 +11,17 @@ use App\Services\GamePlay\Protocol\IgtProtocol;
 use App\Services\GamePlay\Protocol\MerkurProtocol;
 use App\Services\GamePlay\Protocol\MicrogamingProtocol;
 use App\Services\GamePlay\Protocol\NetEntProtocol;
+use App\Services\GamePlay\Protocol\NextgenProtocol;
 use App\Services\GamePlay\Protocol\NovolineProtocol;
 use App\Services\GamePlay\Protocol\PlayNGoProtocol;
+use App\Services\GamePlay\Protocol\AristocratProtocol;
+use App\Services\GamePlay\Protocol\GaminatorProtocol;
 use App\Services\GamePlay\Protocol\IgrosoftProtocol;
 use App\Services\GamePlay\Protocol\PlaysonProtocol;
 use App\Services\GamePlay\Protocol\PlaytechNgmProtocol;
 use App\Services\GamePlay\Protocol\PragmaticPlayProtocol;
+use App\Services\GamePlay\Protocol\QuickspinProtocol;
+use App\Services\GamePlay\Protocol\RplsProtocol;
 use App\Services\GamePlay\Protocol\WazdanProtocol;
 
 /**
@@ -265,6 +270,52 @@ enum ClientProtocol: string
      */
     case Igrosoft = 'igrosoft';
 
+    /**
+     * Novomatic's classic Gaminator HTML5 games as Betboy serves them (Book of
+     * Ra, Sizzling Hot, …): a Phaser client GETs `serverUrl?params={"command":
+     * init|spin|double|collect,…}` — our page names /gaminator/{session}/spin.
+     * A round (free games included) is served from an outcome library recorded
+     * on a Betboy demo session ({@see GaminatorProtocol}).
+     */
+    case Gaminator = 'gaminator';
+
+    /**
+     * Aristocrat's HTML5 games as Betboy serves them — the PIXI client (*_html,
+     * Werewolf Wild, Queen of the Nile 2, …) and the Cocos one (*_at, Geisha,
+     * Buffalo 2, …): form POSTs `cmd=gameSpin&session=…` to the game server —
+     * our page names /aristocrat/{session}/spin. A round (free spins included)
+     * is served from an outcome library recorded on a Betboy demo session
+     * ({@see AristocratProtocol}).
+     */
+    case Aristocrat = 'aristocrat';
+
+    /**
+     * Quickspin's HTML5 games as Betboy serves them (Sevens High, Big Bad Wolf,
+     * …): JSON POSTs to `SESSION` + `/game/play/` etc. (the path in the query
+     * string) — our page names /quickspin/{session}/engine?. A round (respins,
+     * free spins, picks) is served from an outcome library recorded on a Betboy
+     * demo session ({@see QuickspinProtocol}).
+     */
+    case Quickspin = 'quickspin';
+
+    /**
+     * Aristocrat games on NextGen's client as Betboy serves them (Zorro, Queen of
+     * the Nile 2, Red Baron, Choy Sun Doa): `<gdmRequest>` XML, its payload
+     * `MSGID=BET|FREE_GAME|FEATURE_*&…` — our page names /nextgen/{session}/spin.
+     * A round (features, free games) is served from an outcome library recorded on
+     * a Betboy demo session ({@see NextgenProtocol}).
+     */
+    case Nextgen = 'nextgen';
+
+    /**
+     * Aristocrat's Pompeii and Wild Splash as Betboy serves them (ah/wrapper2.html:
+     * the PIXI engine behind the rpls adapter): JSON POSTed to
+     * `<server>/ah/spin.php?action=init|get|take|double|quad` — our page names
+     * /rpls/{session}/. A round (its free games in one reply) is served from an
+     * outcome library recorded on a Betboy demo session ({@see RplsProtocol}).
+     */
+    case Rpls = 'rpls';
+
     public function label(): string
     {
         return match ($this) {
@@ -291,6 +342,11 @@ enum ClientProtocol: string
             self::Playson => 'Playson (XML over HTTP)',
             self::Crash => 'Crash games (live rounds on game:socket / GraphQL)',
             self::Igrosoft => 'Igrosoft (JSON over HTTP)',
+            self::Gaminator => 'Gaminator (JSON over HTTP GET)',
+            self::Aristocrat => 'Aristocrat (form POST, JSON)',
+            self::Quickspin => 'Quickspin (JSON over HTTP)',
+            self::Nextgen => 'NextGen (GDM XML over HTTP)',
+            self::Rpls => 'Aristocrat rpls (JSON over HTTP)',
         };
     }
 
