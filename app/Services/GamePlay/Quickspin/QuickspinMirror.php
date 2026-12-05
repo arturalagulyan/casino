@@ -29,6 +29,20 @@ class QuickspinMirror
 
     private const int CONCURRENCY = 12;
 
+    /**
+     * Betboy's client bugs, fixed in the mirrored files: path (in the bundle) => [search => replace].
+     * Mighty Arthur: the reel bridge knows only the strips' symbols plus BN/WR_R_n/WR_S_n, but the
+     * random wilds (WR_RG) and WR_M stay on screen into the next spin — on the bottom row the bridge
+     * finds no symbol for them and the reels never stop (free spins freeze).
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const array CLIENT_FIXES = [
+        'qso/qso_mightyarthur/game/js/mightyArthur.min.js' => [
+            't.mightyArthur.symbols.SymbolId.WR_S_3])}' => 't.mightyArthur.symbols.SymbolId.WR_S_3,t.mightyArthur.symbols.SymbolId.WR_RG,t.mightyArthur.symbols.SymbolId.WR_M])}',
+        ],
+    ];
+
     private int $fetched = 0;
 
     /** @var list<string> */
@@ -80,6 +94,11 @@ class QuickspinMirror
             throw new RuntimeException("{$game}: no index2.html");
         }
         File::put("{$outDir}/qso/{$game}/reels.js", $reels);
+        foreach (self::CLIENT_FIXES as $rel => $fixes) {
+            if (is_file("{$outDir}/{$rel}")) {
+                File::put("{$outDir}/{$rel}", strtr((string) file_get_contents("{$outDir}/{$rel}"), $fixes));
+            }
+        }
 
         // 2. the page: its <base>, and the query string its scripts read, for play() to fill in
         $html = (string) file_get_contents("{$outDir}/qso/{$game}/index2.html");
