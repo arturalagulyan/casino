@@ -14,7 +14,14 @@ mkdir -p \
   storage/framework/views \
   storage/logs \
   bootstrap/cache
-chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
+# What the app writes to, before it starts; the rest of storage (game bundles: 500k+
+# files) in the background — a synchronous chown -R of all of it held php-fpm back
+# for 30+ s and failed the deploy's health check.
+chown -R www-data:www-data storage/framework storage/logs bootstrap/cache 2>/dev/null || true
+chown www-data:www-data storage storage/app 2>/dev/null || true
+if [ "$ROLE" = "app" ]; then
+  (find storage ! -user www-data -exec chown www-data:www-data {} + 2>/dev/null || true) &
+fi
 
 # ---------------------------------------------------------------------------
 # Framework caches.

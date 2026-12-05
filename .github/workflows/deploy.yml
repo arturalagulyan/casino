@@ -78,7 +78,7 @@ jobs:
             # refused" before php-fpm finishes coming back up. Retry instead
             # of failing the whole deploy on that startup race.
             ok=0
-            for i in $(seq 1 15); do
+            for i in $(seq 1 45); do
               if code=$(curl -fsS -o /dev/null -w "%{http_code}" http://localhost:8080 2>/dev/null); then
                 ok=1
                 break
