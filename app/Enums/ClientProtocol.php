@@ -17,6 +17,10 @@ use App\Services\GamePlay\Protocol\PlayNGoProtocol;
 use App\Services\GamePlay\Protocol\AristocratProtocol;
 use App\Services\GamePlay\Protocol\GaminatorProtocol;
 use App\Services\GamePlay\Protocol\IgrosoftProtocol;
+use App\Services\GamePlay\Protocol\KajotProtocol;
+use App\Services\GamePlay\Protocol\KonamiOgsProtocol;
+use App\Services\GamePlay\Protocol\KonamiProtocol;
+use App\Services\GamePlay\Protocol\MascotProtocol;
 use App\Services\GamePlay\Protocol\PlaysonProtocol;
 use App\Services\GamePlay\Protocol\PlaytechNgmProtocol;
 use App\Services\GamePlay\Protocol\PragmaticPlayProtocol;
@@ -316,6 +320,40 @@ enum ClientProtocol: string
      */
     case Rpls = 'rpls';
 
+    /**
+     * Kajot's HTML5 games as Betboy serves them (`*_kjt_html`): the client loads
+     * its server config from `GAMEURL/config/config.php` (ours: /kajot/{session})
+     * and calls `<serverUrl>/api/1/casinos/0/…` — settings, sessions, rounds/N/add
+     * (the whole round, free spins included), rounds/N/update, balance. Rounds
+     * are served from an outcome library recorded on a Betboy demo session
+     * ({@see KajotProtocol}).
+     */
+    case Kajot = 'kajot';
+
+    /**
+     * Konami's HTML5 games as Betboy serves them (`*_knm_html`): Socket.IO on the
+     * `/game` namespace — `open`, `reels`, `spin`, … — shimmed to HTTP posts to
+     * /konami/{session}. Rounds are served from an outcome library recorded on a
+     * Betboy demo session ({@see KonamiProtocol}).
+     */
+    case Konami = 'konami';
+
+    /**
+     * Konami's All Aboard games (`allaboard*_knm`, a Phaser client): JSON POSTed to
+     * `ENDPOINT` + `initialize` / `play` — ours: /konami-ogs/{session}/engine?.
+     * Rounds are served from an outcome library recorded on a Betboy demo session
+     * ({@see KonamiOgsProtocol}).
+     */
+    case KonamiOgs = 'konami_ogs';
+
+    /**
+     * Mascot Gaming's games as Betboy serves them: JSON POSTed to `serverUrl`
+     * (`{"action":"init"|"spin"|…}`) — ours: /mascot/{session}/spin.php. Rounds are
+     * served from an outcome library recorded on a Betboy demo session
+     * ({@see MascotProtocol}).
+     */
+    case Mascot = 'mascot';
+
     public function label(): string
     {
         return match ($this) {
@@ -347,6 +385,10 @@ enum ClientProtocol: string
             self::Quickspin => 'Quickspin (JSON over HTTP)',
             self::Nextgen => 'NextGen (GDM XML over HTTP)',
             self::Rpls => 'Aristocrat rpls (JSON over HTTP)',
+            self::Kajot => 'Kajot (REST over HTTP)',
+            self::Konami => 'Konami (Socket.IO shim → HTTP)',
+            self::KonamiOgs => 'Konami All Aboard (JSON over HTTP)',
+            self::Mascot => 'Mascot (JSON over HTTP)',
         };
     }
 

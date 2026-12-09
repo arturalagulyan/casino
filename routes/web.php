@@ -17,6 +17,9 @@ use App\Http\Controllers\NovolineController;
 use App\Http\Controllers\PlayNGoController;
 use App\Http\Controllers\GaminatorController;
 use App\Http\Controllers\IgrosoftController;
+use App\Http\Controllers\KajotController;
+use App\Http\Controllers\KonamiController;
+use App\Http\Controllers\MascotController;
 use App\Http\Controllers\PlaysonController;
 use App\Http\Controllers\PlaytechNgmController;
 use App\Http\Controllers\PragmaticPlayController;
@@ -214,6 +217,29 @@ Route::post('nextgen/{token}/spin', [NextgenController::class, 'spin'])
  */
 Route::post('rpls/{token}/ah/spin.php', [RplsController::class, 'spin'])
     ->name('games.server.rpls');
+
+/*
+ * Kajot: our page's GAMEURL is /kajot/{session} — the client loads config/config.php
+ * (its server URLs) and config/translations.js from there, then calls the REST
+ * engine at /kajot/{session}/engine?<path> (the path rides in the query string).
+ */
+Route::get('kajot/{token}/config/config.php', [KajotController::class, 'config'])->name('games.server.kajot.config');
+Route::get('kajot/{token}/config/translations.js', [KajotController::class, 'translations']);
+Route::match(['get', 'post', 'delete', 'put'], 'kajot/{token}/engine', [KajotController::class, 'engine'])
+    ->name('games.server.kajot');
+
+/*
+ * Konami: the client's Socket.IO events on /game, POSTed by our page's shim as
+ * [event, data]; the reply lists the events to hand back.
+ */
+Route::post('konami/{token}', [KonamiController::class, 'emit'])->name('games.server.konami');
+// All Aboard (OGS): ENDPOINT /konami-ogs/{session}? + command (initialize, play, …)
+Route::match(['get', 'post'], 'konami-ogs/{token}', [KonamiController::class, 'ogs'])->name('games.server.konami-ogs');
+
+/*
+ * Mascot: the client POSTs its JSON actions to window.serverUrl (spin.php).
+ */
+Route::post('mascot/{token}/spin.php', [MascotController::class, 'spin'])->name('games.server.mascot');
 
 /*
  * Crash games (Aviator, JetX, Rocketman, Plinko): what each client asks its session

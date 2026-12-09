@@ -43,7 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'booongo/*',
             'egt/*',
             'pragmatic/*',
-            'playtech/*', 'wazdan/*', 'microgaming/*', 'playson/*', 'igrosoft/*', 'aristocrat/*', 'quickspin/*', 'nextgen/*', 'rpls/*', 'crash/*', 'games/*/commonStatic/validate.json',
+            'playtech/*', 'wazdan/*', 'microgaming/*', 'playson/*', 'igrosoft/*', 'kajot/*', 'konami/*', 'konami-ogs/*', 'mascot/*', 'aristocrat/*', 'quickspin/*', 'nextgen/*', 'rpls/*', 'crash/*', 'games/*/commonStatic/validate.json',
             'wz/common/envelope.json',
             'wz/common/api.json',
         ]);

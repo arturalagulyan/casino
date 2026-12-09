@@ -35,6 +35,18 @@ use Symfony\Component\Mime\MimeTypes;
  */
 class GameAssetController extends Controller
 {
+    /**
+     * Mascot's clients open a tournament WebSocket (/mascotGaming/tournament) on
+     * their page's host: answered in the page — no tournaments, nothing won.
+     */
+    private const string MASCOT_TOURNAMENT_STUB = <<<'HTML'
+<script>(function(){var R=window.WebSocket;function T(u){var s=this;s.url=u;s.readyState=0;setTimeout(function(){s.readyState=1;s.onopen&&s.onopen({});},20);}
+T.prototype.send=function(m){var s=this,q=JSON.parse(m),d=q.action==="get_tournaments"?{tournaments:[]}:q.action==="get_wins"?[]:{};setTimeout(function(){s.onmessage&&s.onmessage({data:JSON.stringify({id:q.id,data:d})});},10);};
+T.prototype.close=function(){this.readyState=3;};T.prototype.addEventListener=function(){};T.prototype.removeEventListener=function(){};
+function W(u,p){return /\/mascotGaming\/tournament/.test(String(u))?new T(u):(p===undefined?new R(u):new R(u,p));}
+W.prototype=R.prototype;W.CONNECTING=0;W.OPEN=1;W.CLOSING=2;W.CLOSED=3;window.WebSocket=W;})();</script>
+HTML;
+
     public function __construct(private GameLaunch $launcher, private Fx $fx) {}
 
     public function play(Request $request, string $code): Response
@@ -299,6 +311,67 @@ class GameAssetController extends Controller
             $html = str_replace(['{{RP_ROOT}}', '{{RP_QUERY}}'], [url("/games/{$code}~v{$bundle->version}").'/', $query], $html);
 
             return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // Kajot: our page (Betboy's launch page, see KajotMirror) names the bundle's root
+        // {{KJT_ROOT}} (its <base>) and GAMEURL {{KJT_SERVER}} — /kajot/{session}, where the
+        // client loads its server config (KajotController::config) from
+        if ($config->clientProtocol() === ClientProtocol::Kajot) {
+            $html = str_replace(['{{KJT_ROOT}}', '{{KJT_SERVER}}'],
+                [url("/games/{$code}~v{$bundle->version}").'/', url("/kajot/{$session->token}")], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // Mascot: our page (Betboy's launch page, see MascotMirror) names its <base>
+        // {{MS_ROOT}} and its game server (window.serverUrl) {{MS_SERVER}}
+        if ($config->clientProtocol() === ClientProtocol::Mascot) {
+            $html = str_replace(['{{MS_ROOT}}', '{{MS_SERVER}}'],
+                [url("/games/{$code}~v{$bundle->version}").'/', url("/mascot/{$session->token}/spin.php")], $html);
+
+            return response($this->injectHead($html, self::MASCOT_TOURNAMENT_STUB.$this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // Konami All Aboard (OGS): our page (see KonamiOgsMirror) names the static root
+        // {{OGS_ROOT}} (the bundle, laid out like the host) and its game server {{OGS_SERVER}}
+        if ($config->clientProtocol() === ClientProtocol::KonamiOgs) {
+            $html = str_replace(['{{OGS_ROOT}}', '{{OGS_SERVER}}'],
+                [url("/games/{$code}~v{$bundle->version}").'/', url("/konami-ogs/{$session->token}").'?'], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // Konami: our page (Betboy's launch page, see KonamiMirror) names the static root
+        // {{KNM_ROOT}}; its Socket.IO library is gone — `io.connect()` is a shim that
+        // POSTs each emitted event as [event, data] to /konami/{session} and fires the
+        // events that come back ([[event, data], …]), in order
+        if ($config->clientProtocol() === ClientProtocol::Konami) {
+            // root-relative, as Betboy's /knm/: clients build paths on it (".."+base+"sounds/…")
+            $html = str_replace('{{KNM_ROOT}}', parse_url(url("/games/{$code}~v{$bundle->version}"), PHP_URL_PATH).'/', $html);
+            $server = json_encode(url("/konami/{$session->token}"), JSON_UNESCAPED_SLASHES);
+            $inject = "<script>(function(){var S={$server},q=Promise.resolve();"
+                .'function K(){this._callbacks={};this.connected=true;this.id="shim";this.io={on:function(){},off:function(){}};}'
+                .'var P=K.prototype;'
+                .'P.on=P.addEventListener=function(e,f){(this._callbacks["$"+e]=this._callbacks["$"+e]||[]).push(f);return this;};'
+                .'P.once=function(e,f){var s=this;function g(){s.off(e,g);f.apply(s,arguments);}return this.on(e,g);};'
+                .'P.off=P.removeListener=P.removeEventListener=function(e,f){if(!e){this._callbacks={};return this;}'
+                .'var l=this._callbacks["$"+e]||[];this._callbacks["$"+e]=f?l.filter(function(g){return g!==f;}):[];return this;};'
+                .'P.removeAllListeners=function(e){return this.off(e);};P.hasListeners=function(e){return !!(this._callbacks["$"+e]||[]).length;};'
+                .'P.onevent=function(p){var a=p.data||[],l=(this._callbacks["$"+a[0]]||[]).slice(),s=this;'
+                .'l.forEach(function(f){try{f.apply(s,a.slice(1));}catch(x){setTimeout(function(){throw x;});}});};'
+                .'P.fire=function(e,d){this.onevent({data:[e,d]});};'
+                .'P.emit=function(e,d){var s=this;q=q.then(function(){return fetch(S,{method:"POST",body:JSON.stringify([e,d===undefined?{}:d]),'
+                .'headers:{"Content-Type":"application/json"},credentials:"same-origin"}).then(function(r){return r.ok?r.json():[["fatal",{}]];})'
+                .'.then(function(a){(a||[]).forEach(function(m){s.fire(m[0],m[1]);});}).catch(function(){s.fire("disconnect");});});return this;};'
+                .'P.disconnect=P.close=function(){this.connected=false;return this;};P.connect=P.open=function(){return this;};'
+                .'window.io={Socket:K,connect:function(){var s=new K();setTimeout(function(){s.fire("connect");},0);return s;}};'
+                .'window.io.protocol=4;})();</script>';
+
+            return response($this->injectHead($html, $inject.$this->jackpotTickerSnippet($game, $user)))
                 ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
         }
 
