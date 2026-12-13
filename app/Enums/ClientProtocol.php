@@ -4,29 +4,31 @@ namespace App\Enums;
 
 use App\Services\GamePlay\Engine\PaylineEngine;
 use App\Services\GamePlay\Engine\TumbleEngine;
+use App\Services\GamePlay\Keno\KenoServer;
 use App\Services\GamePlay\Protocol\ApolloProtocol;
+use App\Services\GamePlay\Protocol\AristocratProtocol;
 use App\Services\GamePlay\Protocol\BooongoProtocol;
 use App\Services\GamePlay\Protocol\EgtProtocol;
+use App\Services\GamePlay\Protocol\GaminatorProtocol;
+use App\Services\GamePlay\Protocol\IgrosoftProtocol;
 use App\Services\GamePlay\Protocol\IgtProtocol;
+use App\Services\GamePlay\Protocol\KajotProtocol;
+use App\Services\GamePlay\Protocol\KonamiOgsProtocol;
+use App\Services\GamePlay\Protocol\KonamiProtocol;
+use App\Services\GamePlay\Protocol\MascotProtocol;
 use App\Services\GamePlay\Protocol\MerkurProtocol;
 use App\Services\GamePlay\Protocol\MicrogamingProtocol;
 use App\Services\GamePlay\Protocol\NetEntProtocol;
 use App\Services\GamePlay\Protocol\NextgenProtocol;
 use App\Services\GamePlay\Protocol\NovolineProtocol;
 use App\Services\GamePlay\Protocol\PlayNGoProtocol;
-use App\Services\GamePlay\Protocol\AristocratProtocol;
-use App\Services\GamePlay\Protocol\GaminatorProtocol;
-use App\Services\GamePlay\Protocol\IgrosoftProtocol;
-use App\Services\GamePlay\Protocol\KajotProtocol;
-use App\Services\GamePlay\Protocol\KonamiOgsProtocol;
-use App\Services\GamePlay\Protocol\KonamiProtocol;
-use App\Services\GamePlay\Protocol\MascotProtocol;
 use App\Services\GamePlay\Protocol\PlaysonProtocol;
 use App\Services\GamePlay\Protocol\PlaytechNgmProtocol;
 use App\Services\GamePlay\Protocol\PragmaticPlayProtocol;
 use App\Services\GamePlay\Protocol\QuickspinProtocol;
 use App\Services\GamePlay\Protocol\RplsProtocol;
 use App\Services\GamePlay\Protocol\WazdanProtocol;
+use App\Services\GamePlay\Protocol\WmgProtocol;
 
 /**
  * The wire protocol a game's front-end bundle speaks to the server.
@@ -354,6 +356,22 @@ enum ClientProtocol: string
      */
     case Mascot = 'mascot';
 
+    /**
+     * WMG's slots as Betboy serves them (`*_wmg`, spin 1 / hold / spin 2 and a pick
+     * bonus): JSON messages POSTed to `REQUESTLINK` (MTP = WMG_GAME_START1_REQUEST, …)
+     * — ours: /wmg/{session}/engine. Rounds are served from an outcome library
+     * recorded on a Betboy demo session, spin 2 played out by the game's own prize
+     * table where the player's holds differ ({@see WmgProtocol}).
+     */
+    case Wmg = 'wmg';
+
+    /**
+     * Keno Austria (Betboy's "virtual games" client): form posts `c=<command>&p=…`
+     * to SESSION — ours: /keno/{session}/engine?. Its draws are our own, shared by
+     * every player: one every 180 s, tickets on the next ({@see KenoServer}).
+     */
+    case Keno = 'keno';
+
     public function label(): string
     {
         return match ($this) {
@@ -389,6 +407,8 @@ enum ClientProtocol: string
             self::Konami => 'Konami (Socket.IO shim → HTTP)',
             self::KonamiOgs => 'Konami All Aboard (JSON over HTTP)',
             self::Mascot => 'Mascot (JSON over HTTP)',
+            self::Wmg => 'WMG (JSON messages over HTTP)',
+            self::Keno => 'Keno Austria (shared draws, form posts over HTTP)',
         };
     }
 

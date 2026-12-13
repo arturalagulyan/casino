@@ -325,6 +325,26 @@ HTML;
                 ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
         }
 
+        // WMG: our page (Betboy's launch page, see WmgMirror) names its <base> {{WMG_ROOT}},
+        // SESSIONBASE {{WMG_SESSIONBASE}} (/wmg/{session}/) and REQUESTLINK {{WMG_SERVER}}
+        if ($config->clientProtocol() === ClientProtocol::Wmg) {
+            $html = str_replace(['{{WMG_ROOT}}', '{{WMG_SESSIONBASE}}', '{{WMG_SERVER}}'],
+                [url("/games/{$code}~v{$bundle->version}").'/', url("/wmg/{$session->token}").'/', url("/wmg/{$session->token}/engine")], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // Keno Austria: our page (Betboy's launch page, see KenoMirror) names its asset
+        // host (datasrc) {{KENO_ROOT}} and SESSION {{KENO_SERVER}}
+        if ($config->clientProtocol() === ClientProtocol::Keno) {
+            $html = str_replace(['{{KENO_ROOT}}', '{{KENO_SERVER}}'],
+                [url("/games/{$code}~v{$bundle->version}").'/', url("/keno/{$session->token}/engine")], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
         // Mascot: our page (Betboy's launch page, see MascotMirror) names its <base>
         // {{MS_ROOT}} and its game server (window.serverUrl) {{MS_SERVER}}
         if ($config->clientProtocol() === ClientProtocol::Mascot) {

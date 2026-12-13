@@ -60,7 +60,11 @@ abstract class FetchBetboyRecordedGame extends Command
      */
     abstract protected function capture(BetboySite $betboy, string $gameKey): array;
 
-    /** @return array{game: string, title: string, files: int, fetched: int, missing: list<string>} */
+    /**
+     * The client mirrored into `$dir`; `config` (optional) is kept in bonus_config besides the capture's.
+     *
+     * @return array{game: string, title: string, files: int, fetched: int, missing: list<string>, config?: array<string, mixed>}
+     */
     abstract protected function mirror(string $page, string $dir, callable $progress, array $config = []): array;
 
     /**
@@ -214,7 +218,7 @@ abstract class FetchBetboyRecordedGame extends Command
             'reel_count' => 5, 'row_count' => 3, 'min_match' => 3,
             'symbols' => [], 'symbol_count' => 0, 'paytable' => [], 'reel_strips' => [], 'paylines' => null,
             'has_free_spins' => true, 'has_gamble' => (bool) ($config['gamble'] ?? false),
-            'bonus_config' => [$k => $config + ['game' => $m['game']]],
+            'bonus_config' => [$k => $config + ['game' => $m['game']] + (array) ($m['config'] ?? [])],
             'poster_path' => $this->poster($betboy, $lobby, $code),
             'is_active' => true,
         ], fn ($v) => $v !== null));
@@ -250,7 +254,7 @@ abstract class FetchBetboyRecordedGame extends Command
             $short = $short || $stats['rounds'] < $want;
         }
 
-        $this->afterLibrary($gameKey, $config);
+        $this->afterLibrary($gameKey, (array) $template->bonus_config[$k]);
 
         // 6. games
         $category = Category::where('external_ref', 'betboy:'.Str::slug($this->provider()))->first()

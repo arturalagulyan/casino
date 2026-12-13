@@ -28,6 +28,8 @@ use App\Http\Controllers\RoyalSpinPackAssetController;
 use App\Http\Controllers\RplsController;
 use App\Http\Controllers\RtpSimulationReportController;
 use App\Http\Controllers\WazdanController;
+use App\Http\Controllers\KenoController;
+use App\Http\Controllers\WmgController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -235,6 +237,16 @@ Route::match(['get', 'post', 'delete', 'put'], 'kajot/{token}/engine', [KajotCon
 Route::post('konami/{token}', [KonamiController::class, 'emit'])->name('games.server.konami');
 // All Aboard (OGS): ENDPOINT /konami-ogs/{session}? + command (initialize, play, …)
 Route::match(['get', 'post'], 'konami-ogs/{token}', [KonamiController::class, 'ogs'])->name('games.server.konami-ogs');
+
+/*
+ * WMG: the client POSTs its JSON messages to REQUESTLINK (/wmg/{session}/engine) and
+ * loads SESSIONBASE (/wmg/{session}/) + config/merkur_realplay_client_configs.php.
+ */
+Route::post('wmg/{token}/engine', [WmgController::class, 'engine'])->name('games.server.wmg');
+Route::get('wmg/{token}/config/merkur_realplay_client_configs.php', [WmgController::class, 'clientConfigs']);
+
+// Keno Austria: the client form-posts c=<command>&p=<param> to SESSION (/keno/{session}/engine?)
+Route::post('keno/{token}/engine', [KenoController::class, 'engine'])->name('games.server.keno');
 
 /*
  * Mascot: the client POSTs its JSON actions to window.serverUrl (spin.php).
