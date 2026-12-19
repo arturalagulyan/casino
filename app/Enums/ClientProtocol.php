@@ -10,6 +10,7 @@ use App\Services\GamePlay\Protocol\AristocratProtocol;
 use App\Services\GamePlay\Protocol\BooongoProtocol;
 use App\Services\GamePlay\Protocol\EgtProtocol;
 use App\Services\GamePlay\Protocol\GaminatorProtocol;
+use App\Services\GamePlay\Protocol\HacksawProtocol;
 use App\Services\GamePlay\Protocol\IgrosoftProtocol;
 use App\Services\GamePlay\Protocol\IgtProtocol;
 use App\Services\GamePlay\Protocol\KajotProtocol;
@@ -23,6 +24,7 @@ use App\Services\GamePlay\Protocol\NextgenProtocol;
 use App\Services\GamePlay\Protocol\NovolineProtocol;
 use App\Services\GamePlay\Protocol\PlayNGoProtocol;
 use App\Services\GamePlay\Protocol\PlaysonProtocol;
+use App\Services\GamePlay\Protocol\RelaxProtocol;
 use App\Services\GamePlay\Protocol\PlaytechNgmProtocol;
 use App\Services\GamePlay\Protocol\PragmaticPlayProtocol;
 use App\Services\GamePlay\Protocol\QuickspinProtocol;
@@ -372,6 +374,23 @@ enum ClientProtocol: string
      */
     case Keno = 'keno';
 
+    /**
+     * Hacksaw Gaming's games as Betboy serves them: JSON POSTed to the RGS `env` +
+     * play/authenticate, play/bet (a whole round per bet, then continueInstructions)
+     * — ours: /hacksaw/{session}/…. Rounds are served from an outcome library
+     * recorded on a Betboy demo session ({@see HacksawProtocol}).
+     */
+    case Hacksaw = 'hacksaw';
+
+    /**
+     * Relax Gaming's games as Betboy serves them: JSON POSTed to the game server's
+     * `?/<action>` (gettoken, rmlogin, play {ga: spin | pick…}) — a whole round per
+     * spin unless it waits for the player's pick; ours: /relax/{session}/engine.
+     * Rounds are served from an outcome library recorded on a Betboy demo session
+     * ({@see RelaxProtocol}).
+     */
+    case Relax = 'relax';
+
     public function label(): string
     {
         return match ($this) {
@@ -409,6 +428,8 @@ enum ClientProtocol: string
             self::Mascot => 'Mascot (JSON over HTTP)',
             self::Wmg => 'WMG (JSON messages over HTTP)',
             self::Keno => 'Keno Austria (shared draws, form posts over HTTP)',
+            self::Hacksaw => 'Hacksaw Gaming (RGS JSON over HTTP)',
+            self::Relax => 'Relax Gaming (JSON over HTTP)',
         };
     }
 

@@ -345,6 +345,38 @@ HTML;
                 ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
         }
 
+        // Hacksaw: our page (Betboy's launch page, see HacksawMirror) names its <base>
+        // {{HS_ROOT}} and its launch query (window.location.search2) {{HS_SEARCH}}: the
+        // RGS (env) is /hacksaw/{session}, the currency the player's
+        if ($config->clientProtocol() === ClientProtocol::Hacksaw) {
+            $mobile = (bool) preg_match('/Mobi|Android|iPhone|iPad|iPod/i', (string) $request->userAgent());
+            $search = '?'.http_build_query([
+                'language' => 'en', 'channel' => $mobile ? 'mobile' : 'desktop',
+                'gameid' => (string) ($config->bonusConfig()['hacksaw']['game_id'] ?? ''), 'mode' => '2', 'token' => $session->token,
+                'lobbyurl' => 'javascript:history.back()', 'currency' => HacksawController::currency($session),
+            ]).'&env='.url("/hacksaw/{$session->token}");
+            $html = str_replace(['{{HS_ROOT}}', '{{HS_SEARCH}}'],
+                [url("/games/{$code}~v{$bundle->version}").'/', addslashes($search)], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // Relax: our page (see RelaxMirror) names the client root {{RG_ROOT}}, its
+        // config script {{RG_CONFIG}} (the bundle's relax-config.js: the server
+        // {{RG_SERVER}} is /relax/{session}/engine) and its client config {{RG_CLIENTCONFIG}}
+        if ($config->clientProtocol() === ClientProtocol::Relax) {
+            $root = url("/games/{$code}~v{$bundle->version}").'/';
+            $script = str_replace(['{{RG_SERVER}}', '{{RG_ROOT}}', '</script'],
+                [url("/relax/{$session->token}/engine").'?', $root, '<\/script'],
+                (string) $bundle->disk()->get($bundle->filePath('relax-config.js') ?? abort(500, 'Bundle without relax-config.js.')));
+            $html = str_replace(['{{RG_ROOT}}', '{{RG_CLIENTCONFIG}}', '{{RG_CONFIG}}'],
+                [$root, url("/relax/{$session->token}/clientconfig"), $script], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
         // Mascot: our page (Betboy's launch page, see MascotMirror) names its <base>
         // {{MS_ROOT}} and its game server (window.serverUrl) {{MS_SERVER}}
         if ($config->clientProtocol() === ClientProtocol::Mascot) {

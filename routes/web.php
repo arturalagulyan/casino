@@ -19,6 +19,8 @@ use App\Http\Controllers\GaminatorController;
 use App\Http\Controllers\IgrosoftController;
 use App\Http\Controllers\KajotController;
 use App\Http\Controllers\KonamiController;
+use App\Http\Controllers\HacksawController;
+use App\Http\Controllers\RelaxController;
 use App\Http\Controllers\MascotController;
 use App\Http\Controllers\PlaysonController;
 use App\Http\Controllers\PlaytechNgmController;
@@ -252,6 +254,20 @@ Route::post('keno/{token}/engine', [KenoController::class, 'engine'])->name('gam
  * Mascot: the client POSTs its JSON actions to window.serverUrl (spin.php).
  */
 Route::post('mascot/{token}/spin.php', [MascotController::class, 'spin'])->name('games.server.mascot');
+
+/*
+ * Hacksaw: the client calls its RGS (env = /hacksaw/{session}): POST play/…, GET meta/gameInfo.
+ */
+Route::match(['get', 'post'], 'hacksaw/{token}/{path}', [HacksawController::class, 'handle'])
+    ->where('path', '(play|meta|promotions|history)/[A-Za-z]+')->name('games.server.hacksaw');
+
+/*
+ * Relax: the client POSTs to its server `engine?/<action>` (gettoken, rmlogin, play…);
+ * its page's CONFIGURL is cdnconfig, which names clientconfig.
+ */
+Route::match(['get', 'post'], 'relax/{token}/engine', [RelaxController::class, 'engine'])->name('games.server.relax');
+Route::get('relax/{token}/cdnconfig', [RelaxController::class, 'cdnconfig']);
+Route::get('relax/{token}/clientconfig', [RelaxController::class, 'clientconfig']);
 
 /*
  * Crash games (Aviator, JetX, Rocketman, Plinko): what each client asks its session

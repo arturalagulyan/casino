@@ -98,6 +98,12 @@ abstract class FetchBetboyRecordedGame extends Command
         return (int) ceil($rounds / 3);
     }
 
+    /** Rounds the bought feature `$mode`'s library is filled to (by default modeRounds()). @param array<string, mixed> $config */
+    protected function modeTarget(string $mode, array $config, int $rounds): int
+    {
+        return $this->modeRounds($rounds);
+    }
+
     /** After the outcome library: anything else the protocol draws on. */
     protected function afterLibrary(string $gameKey, array $config): void {}
 
@@ -238,7 +244,7 @@ abstract class FetchBetboyRecordedGame extends Command
             $stats = $library->stats($gameKey, $mode);
             $want = (int) $this->option('rounds');
             if ($mode !== '') {
-                $want = $this->modeRounds($want);
+                $want = $this->modeTarget($mode, $config, $want);
             }
             $missing = $want - $stats['rounds'];
             if ($missing > 0) {   // empty, or an earlier import stopped part-way
