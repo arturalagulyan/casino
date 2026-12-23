@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Games\Pages;
 
+use App\Filament\Actions\ManipulateGameAction;
 use App\Filament\Actions\PlayDemoAction;
 use App\Filament\Actions\SimulateRtpAction;
 use App\Filament\Resources\Games\GameResource;
@@ -18,6 +19,7 @@ class EditGame extends EditRecord
         return [
             PlayDemoAction::make(),
             SimulateRtpAction::make(),
+            ManipulateGameAction::make(),
             ViewAction::make(),
             DeleteAction::make(),
         ];

@@ -20,9 +20,9 @@ use Tests\TestCase;
 
 /**
  * Per-player win/loss manipulation via user_banks:
- *  - a manipulated player's losing stakes still feed the shared shop bank;
- *  - their WINS are paid from (and capped by) their own user bank;
- *  - a zero / negative user bank freezes their wins entirely;
+ *  - a manipulated player's stakes feed their own user bank, never the shop's;
+ *  - their WINS are paid from (and capped by) that same bank;
+ *  - a negative user bank freezes their wins until stakes refill it;
  *  - Ledger::adjustUserBankPool is the audited way an admin moves that money.
  */
 class PlayerManipulationTest extends TestCase
@@ -86,7 +86,7 @@ class PlayerManipulationTest extends TestCase
         return $totalWin;
     }
 
-    public function test_manipulated_player_feeds_the_shop_bank_but_wins_drain_the_user_bank(): void
+    public function test_manipulated_players_stakes_and_wins_both_stay_inside_the_user_bank(): void
     {
         [$shop, $game, $player] = $this->game();
 
@@ -100,27 +100,26 @@ class PlayerManipulationTest extends TestCase
 
         $totalWin = $this->spin($ctx, $game, 200);
 
-        // Every losing stake fed the shared shop pool: +90 per spin, and NOT a
-        // cent of it was drained by this player's wins.
-        $this->assertEqualsWithDelta($shopBefore + 90 * 200, (float) $shop->bank('EUR')->fresh()->slots, 1.0);
+        // The shop pool is not involved at all.
+        $this->assertSame($shopBefore, (float) $shop->bank('EUR')->fresh()->slots);
 
-        // The wins came out of the user bank, pound for pound.
+        // The user bank took +90 per spin and paid every win.
         $this->assertGreaterThan(0.0, $totalWin);
-        $this->assertEqualsWithDelta(4_000 - $totalWin, (float) $player->bank->fresh()->slots, 1.0);
+        $this->assertEqualsWithDelta(4_000 + 90 * 200 - $totalWin, (float) $player->bank->fresh()->slots, 1.0);
 
         // Rounds are tagged as settled against the user bank.
         $round = $player->rounds()->latest('id')->first();
         $this->assertSame('user_bank', $round->bank_snapshot['win_bank']);
     }
 
-    public function test_zero_user_bank_freezes_wins_even_with_a_flush_shop_bank(): void
+    public function test_negative_user_bank_freezes_wins_even_with_a_flush_shop_bank(): void
     {
         [$shop, $game, $player] = $this->game();
         $this->assertGreaterThan(10_000, (float) $shop->bank('EUR')->slots);
 
         UserBank::create([
             'user_id' => $player->id, 'shop_id' => $shop->id, 'currency' => 'EUR',
-            'slots' => 0, 'is_active' => true,
+            'slots' => -10_000, 'is_active' => true,
         ]);
 
         $ctx = $this->context($player, $game);
@@ -128,11 +127,12 @@ class PlayerManipulationTest extends TestCase
 
         for ($i = 0; $i < 40; $i++) {
             $out = $server->handle($ctx, ['command' => 'bet', 'bet' => 10, 'lines' => 10]);
-            $this->assertSame(0.0, round((float) $out['win'], 4), "spin {$i} paid from a zeroed user bank");
+            $this->assertSame(0.0, round((float) $out['win'], 4), "spin {$i} paid from a negative user bank");
         }
 
-        // user bank untouched (wins never happened); shop bank still grew.
-        $this->assertSame(0.0, (float) $player->bank->fresh()->slots);
+        // no wins: the user bank only took the 40 stakes, the shop bank nothing.
+        $this->assertEqualsWithDelta(-10_000 + 90 * 40, (float) $player->bank->fresh()->slots, 1.0);
+        $this->assertSame(50_000.0, (float) $shop->bank('EUR')->slots);
     }
 
     public function test_inactive_user_bank_is_ignored_and_play_settles_against_the_shop_bank(): void
@@ -208,9 +208,10 @@ class PlayerManipulationTest extends TestCase
         $ctx = $this->context($player, $game);
         $this->assertSame(40.0, $ctx->rtpTarget());
 
-        $this->spin($ctx, $game, 50);
+        $totalWin = $this->spin($ctx, $game, 50);
 
         // stake_to_bank is now 40% of every 100 stake, not 90%.
-        $this->assertEqualsWithDelta($shopBefore + 40 * 50, (float) $shop->bank('EUR')->fresh()->slots, 1.0);
+        $this->assertEqualsWithDelta(1_000 + 40 * 50 - $totalWin, (float) $player->bank->fresh()->slots, 1.0);
+        $this->assertSame($shopBefore, (float) $shop->bank('EUR')->fresh()->slots);
     }
 }

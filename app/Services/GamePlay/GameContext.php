@@ -9,6 +9,7 @@ use App\Enums\TxnSource;
 use App\Models\Game;
 use App\Models\GameBank;
 use App\Models\GameLog;
+use App\Models\GameOwnBank;
 use App\Models\GameRound;
 use App\Models\GameSession;
 use App\Models\Jackpot;
@@ -60,13 +61,16 @@ class GameContext
     private ?GameConfig $config = null;
 
     /** The pool this round settles against — resolved once per context. */
-    private GameBank|UserBank|null $settlement = null;
+    private GameBank|GameOwnBank|UserBank|null $settlement = null;
 
     /** Memoised activeUserBank() lookup — false = not resolved yet. */
     private UserBank|false|null $userBank = false;
 
+    /** Memoised activeGameOwnBank() lookup — false = not resolved yet. */
+    private GameOwnBank|false|null $gameOwnBank = false;
+
     /** Memoised $game->bank() lookup (rtpTarget() override) — false = not resolved yet. */
-    private GameBank|false|null $gameOwnBank = false;
+    private GameBank|false|null $shopBank = false;
 
     /** Memoised jackpots() lookup — see that method. */
     private ?Collection $jackpotsCache = null;
@@ -136,7 +140,8 @@ class GameContext
 
     /**
      * Target payout %. Individual-RTP override on the player's active user bank
-     * → game bank override → per-game override → shop default.
+     * → the game's own active bank → shop bank override → per-game override
+     * → shop default.
      */
     public function rtpTarget(): float
     {
@@ -146,20 +151,21 @@ class GameContext
             return (float) $userBank->temp_rtp;
         }
 
-        return (float) ($this->gameOwnBank()?->temp_rtp
+        return (float) ($this->activeGameOwnBank()->temp_rtp
+            ?? $this->shopBank()?->temp_rtp
             ?? $this->game->rtp_percent
             ?? $this->shop->rtp_percent
             ?? 90);
     }
 
     /** Memoised — SpinDecider calls rtpTarget() every single spin. */
-    private function gameOwnBank(): ?GameBank
+    private function shopBank(): ?GameBank
     {
-        if ($this->gameOwnBank !== false) {
-            return $this->gameOwnBank;
+        if ($this->shopBank !== false) {
+            return $this->shopBank;
         }
 
-        return $this->gameOwnBank = $this->game->bank();
+        return $this->shopBank = $this->game->bank();
     }
 
     /** Single-win cap, × bet (per-game override → shop). */
@@ -269,14 +275,47 @@ class GameContext
     }
 
     /**
-     * The pool a win is paid FROM: the player's active UserBank when an admin
-     * has manipulation switched on, otherwise the shop GameBank (the pool shared
-     * by every game of this bank type in the shop). Losing stakes always feed
-     * the shop pool regardless — see placeBet(). Resolved once.
+     * This game's own bank when an admin has switched manipulation on for
+     * the game (game_own_banks.is_active) — otherwise null. Resolved for demo
+     * play too, so "Test RTP" sees the bank's RTP; demo never moves its money.
      */
-    public function settlementBank(): GameBank|UserBank
+    public function activeGameOwnBank(): ?GameOwnBank
     {
-        return $this->settlement ??= $this->activeUserBank() ?? $this->ensureBank();
+        if ($this->gameOwnBank !== false) {
+            return $this->gameOwnBank;
+        }
+
+        $bank = $this->game->ownBankFor($this->currency);
+
+        return $this->gameOwnBank = ($bank && $bank->is_active ? $bank : null);
+    }
+
+    /**
+     * The one bank this round settles against: the game's own active
+     * GameOwnBank, else the player's active UserBank, else the shop GameBank
+     * (the pool shared by every game of this bank type in the shop). Whichever
+     * it is, stakes feed it and wins are paid from it — the others are not
+     * involved. Resolved once.
+     */
+    public function settlementBank(): GameBank|GameOwnBank|UserBank
+    {
+        return $this->settlement ??= $this->activeGameOwnBank() ?? $this->activeUserBank() ?? $this->ensureBank();
+    }
+
+    /** Which kind of bank wins are paid from, for the round audit / logs. */
+    private function settlementKind(): string
+    {
+        return match (true) {
+            $this->settlementBank() instanceof UserBank => 'user_bank',
+            $this->settlementBank() instanceof GameOwnBank => 'game_own_bank',
+            default => 'game_bank',
+        };
+    }
+
+    /** The settlement bank's column wins come out of. */
+    private function settlementColumn(): string
+    {
+        return $this->settlementBank() instanceof GameOwnBank ? 'balance' : $this->poolType()->column();
     }
 
     public function usingUserBank(): bool
@@ -287,7 +326,7 @@ class GameContext
     /**
      * How much the win pool can afford to pay out right now. Never negative:
      * an empty pool means no wins until it is fed back up — the shop pool by
-     * players losing, a user bank by an admin (legacy GetBank / SetBank).
+     * players losing, or an admin's top-up (legacy GetBank / SetBank).
      */
     public function bankAvailable(): float
     {
@@ -295,7 +334,7 @@ class GameContext
             return PHP_FLOAT_MAX;   // demo pays from nowhere — never bank-starved
         }
 
-        return max(0.0, (float) $this->settlementBank()->{$this->poolType()->column()});
+        return max(0.0, (float) $this->settlementBank()->{$this->settlementColumn()});
     }
 
     /** Move the win pool's balance by $delta (row-locked). */
@@ -306,10 +345,10 @@ class GameContext
         }
 
         $bank = $this->settlementBank();
-        $column = $this->poolType()->column();
+        $column = $this->settlementColumn();
 
         DB::transaction(function () use ($bank, $column, $delta): void {
-            /** @var GameBank|UserBank $locked */
+            /** @var GameBank|GameOwnBank|UserBank $locked */
             $locked = $bank->newQuery()->whereKey($bank->getKey())->lockForUpdate()->firstOrFail();
 
             if ($delta >= 0) {
@@ -326,26 +365,10 @@ class GameContext
         }
     }
 
-    /** Feed the shop's shared pool (losing stakes / clawed-back shop wins). */
-    private function depositShopBank(float $amount): void
-    {
-        if ($amount <= 0.0) {
-            return;
-        }
-
-        $bank = $this->ensureBank();
-        $column = $this->poolType()->column();
-
-        DB::transaction(function () use ($bank, $column, $amount): void {
-            GameBank::whereKey($bank->getKey())->lockForUpdate()->firstOrFail()
-                ->increment($column, $amount);
-        });
-    }
-
     // ---- write --------------------------------------------------------
 
     /**
-     * Take the stake: debit the player, feed the shop bank + jackpots.
+     * Take the stake: debit the player, feed the settlement bank + jackpots.
      * Throws if the player can't cover it.
      */
     public function placeBet(float $stake): void
@@ -374,10 +397,8 @@ class GameContext
 
         $this->split = $this->previewSplit($stake);
 
-        // The losing stake ALWAYS feeds the shop's shared pool — a manipulated
-        // player still grows the bank for everyone else. Only the win side is
-        // diverted to their user bank (see settlementBank / awardWin).
-        $this->depositShopBank($this->split['bank']);
+        // The stake feeds the same bank wins are paid from (see settlementBank).
+        $this->moveWinPool($this->split['bank']);
     }
 
     /**
@@ -411,7 +432,7 @@ class GameContext
                 'requested' => $win,
                 'paid' => $paid,
                 'bank_available' => $available,
-                'settled_against' => $this->usingUserBank() ? 'user_bank' : 'game_bank',
+                'settled_against' => $this->settlementKind(),
             ]);
         }
 
@@ -438,8 +459,8 @@ class GameContext
 
     /**
      * Player loses an already-credited amount straight back to the pool it came
-     * from — a gamble/double-up loss. Returns to the win pool (a manipulated
-     * player's user bank, else the shop bank), symmetric with awardWin. No
+     * from — a gamble/double-up loss. Returns to the win pool (the
+     * game's own bank, a manipulated player's user bank, else the shop bank), symmetric with awardWin. No
      * jackpot feed, no RTP split (it isn't a stake).
      */
     public function clawback(float $amount): void
@@ -506,7 +527,7 @@ class GameContext
 
         $shopBank = $this->ensureBank();
         $snapshot = [
-            'win_bank' => $this->usingUserBank() ? 'user_bank' : 'game_bank',
+            'win_bank' => $this->settlementKind(),
             'slots' => (float) $shopBank->slots, 'little' => (float) $shopBank->little,
             'table_bank' => (float) $shopBank->table_bank, 'bonus' => (float) $shopBank->bonus,
             'fish' => (float) $shopBank->fish, 'total' => (float) $shopBank->total(),
@@ -519,6 +540,11 @@ class GameContext
                 'table_bank' => (float) $userBank->table_bank, 'bonus' => (float) $userBank->bonus,
                 'fish' => (float) $userBank->fish,
             ];
+        }
+
+        $ownBank = $this->settlementBank();
+        if ($ownBank instanceof GameOwnBank) {
+            $snapshot['game_own_bank'] = (float) $ownBank->balance;
         }
 
         $round = GameRound::create([

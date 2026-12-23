@@ -43,7 +43,7 @@ money layer:
 | `awardWin($win)` | `SetBalance(+)` + `SetBank` | Ledger credit `source=win`; drain the pool; `Banker::sweepOverflow` |
 | `awardJackpot($jp)` | `ClearJackpot` | `Ledger::payoutJackpot` (→ `jackpot_wins`) |
 | `recordRound($result, $raw)` | `SaveLogReport` | `game_rounds` + `game_logs` + `games.total_bet/total_win/rounds_count` + `last_bet_at` |
-| `rtpTarget()` / `maxWin()` | `GetPercent` / shop `max_win` | game bank `temp_rtp` → shop `rtp_percent`; win capped at `stake × max_win_multiplier` |
+| `rtpTarget()` / `maxWin()` | `GetPercent` / shop `max_win` | active user bank `temp_rtp` → active game own bank `temp_rtp` → shop bank `temp_rtp` → game `rtp_percent` → shop `rtp_percent`; win capped at `stake × max_win_multiplier` |
 | `stateGet/statePut/stateClear` | `GetGameData` / `SaveGameData` | per-game JSON on `game_sessions.state` (legacy `user.session` blob) |
 
 ### `App\Games\GameConfig` — the DB-driven engine spec

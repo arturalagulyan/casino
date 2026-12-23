@@ -20,9 +20,9 @@ use Illuminate\Support\HtmlString;
 
 /**
  * Per-player win/loss manipulation via the player's own liquidity pool
- * (user_banks). When "manipulation active" is on, that player's spins settle
- * against this bank instead of the shop game bank: topping a pool up funds a
- * win run, zeroing / driving it negative freezes wins. Every money move is an
+ * (user_banks). When "manipulation active" is on, that player's stakes feed and
+ * their wins drain this bank instead of the shop game bank: topping a pool up
+ * funds a win run, driving it negative freezes wins until their stakes refill it. Every money move is an
  * audited transactions row (source = user_bank), exactly like the shop bank.
  */
 class ManipulatePlayerAction
@@ -39,7 +39,7 @@ class ManipulatePlayerAction
                 Toggle::make('is_active')
                     ->label('Manipulation active')
                     ->default(fn (User $record) => (bool) self::bankFor($record)?->is_active)
-                    ->helperText('While on, this player\'s spins settle against their own bank below — not the shop game bank.'),
+                    ->helperText('While on, all of this player\'s bets and wins stay inside their own bank below — not the shop game bank. Games with their own active bank use that bank instead.'),
                 TextInput::make('temp_rtp')
                     ->label('Individual RTP %')
                     ->numeric()->minValue(0)->maxValue(100)

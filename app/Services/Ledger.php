@@ -7,6 +7,7 @@ use App\Enums\Currency;
 use App\Enums\TxnDirection;
 use App\Enums\TxnSource;
 use App\Models\GameBank;
+use App\Models\GameOwnBank;
 use App\Models\Jackpot;
 use App\Models\JackpotWin;
 use App\Models\Shop;
@@ -229,6 +230,38 @@ class Ledger
         });
     }
 
+    /**
+     * Move money into/out of one game's own bank (the admin "manipulate
+     * game" screen). Like a user bank it may go negative on purpose, which
+     * freezes the game's wins.
+     */
+    public function adjustGameOwnBank(GameOwnBank $bank, float $amount, TxnDirection $direction, User $actor, array $context = []): Transaction
+    {
+        $this->assertPositive($amount);
+
+        return DB::transaction(function () use ($bank, $amount, $direction, $actor, $context) {
+            $bank = GameOwnBank::whereKey($bank->getKey())->lockForUpdate()->firstOrFail();
+            $game = $bank->game;
+
+            $txn = $this->write(
+                user: $game->shop->owner ?? $actor,
+                actor: $actor,
+                shop: $game->shop,
+                direction: $direction,
+                source: TxnSource::GameOwnBank,
+                amount: $amount,
+                balanceBefore: (float) $bank->balance,
+                currency: $bank->currency,
+                context: $context + ['game' => $game->id, 'game_own_bank' => $bank->id],
+                title: 'Game bank · '.($game->title ?? $game->template->title),
+            );
+
+            $bank->increment('balance', $direction === TxnDirection::Debit ? -$amount : $amount);
+
+            return $txn;
+        });
+    }
+
     /** Set a jackpot's balance to an absolute figure, logging the delta (admin edit). */
     public function setJackpotBalance(Jackpot $jackpot, float $newBalance, User $actor): ?Transaction
     {
@@ -400,7 +433,7 @@ class Ledger
                 : ['money_out' => $amount, 'credit_in' => $amount];
         } elseif (in_array($source, $bonus, true)) {
             $data[$add ? 'money_in' : 'money_out'] = $amount;
-        } elseif (in_array($source, [TxnSource::GameBank, TxnSource::UserBank, TxnSource::Jackpot], true)) {
+        } elseif (in_array($source, [TxnSource::GameBank, TxnSource::UserBank, TxnSource::GameOwnBank, TxnSource::Jackpot], true)) {
             $data[$add ? 'type_in' : 'type_out'] = $amount;
         }
 

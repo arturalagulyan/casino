@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Games\Tables;
 
 use App\Enums\BankType;
 use App\Enums\GameLabel;
+use App\Filament\Actions\ManipulateGameAction;
 use App\Filament\Actions\PlayDemoAction;
 use App\Filament\Actions\SimulateRtpAction;
 use Filament\Actions\BulkActionGroup;
@@ -16,12 +17,16 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class GamesTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->withExists([
+                'ownBanks as manipulation_active' => fn (Builder $q) => $q->where('is_active', true),
+            ]))
             ->columns([
                 ImageColumn::make('template.poster_path')
                     ->label('Poster')
@@ -71,6 +76,11 @@ class GamesTable
                     ->searchable(),
                 IconColumn::make('is_visible')
                     ->boolean(),
+                IconColumn::make('manipulation_active')
+                    ->label('Manip.')
+                    ->tooltip(fn ($state) => $state ? 'Win/loss manipulation is ON — bets and wins in this game stay inside its own bank' : null)
+                    ->icon(fn ($state) => $state ? 'heroicon-s-adjustments-horizontal' : null)
+                    ->color('danger'),
                 TextColumn::make('sort_order')
                     ->numeric()
                     ->sortable(),
@@ -106,6 +116,12 @@ class GamesTable
                 SelectFilter::make('bank_type')
                     ->options(collect(BankType::cases())->mapWithKeys(fn ($c) => [$c->value => ucfirst($c->value)])),
                 TernaryFilter::make('is_visible')->label('Visible'),
+                TernaryFilter::make('manipulation_active')
+                    ->label('Manipulation on')
+                    ->queries(
+                        true: fn (Builder $q) => $q->whereHas('ownBanks', fn (Builder $b) => $b->where('is_active', true)),
+                        false: fn (Builder $q) => $q->whereDoesntHave('ownBanks', fn (Builder $b) => $b->where('is_active', true)),
+                    ),
                 TernaryFilter::make('has_jackpot')
                     ->label('Jackpot attached')
                     ->queries(
@@ -116,6 +132,7 @@ class GamesTable
             ->recordActions([
                 PlayDemoAction::make(),
                 SimulateRtpAction::make(),
+                ManipulateGameAction::make(),
                 ViewAction::make(),
                 EditAction::make(),
             ])

@@ -63,6 +63,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, GameRound> $rounds
  * @property-read Shop $shop
  * @property-read GameTemplate $template
+ * @property-read Collection<int, GameOwnBank> $ownBanks
  *
  * @method static Builder<static>|Game newModelQuery()
  * @method static Builder<static>|Game newQuery()
@@ -164,7 +165,23 @@ class Game extends Model
         return $this->hasMany(GameRound::class);
     }
 
-    /** The pool this game settles against for the given shop currency. */
+    /** @return HasMany<GameOwnBank, $this> this game's own banks, one per currency */
+    public function ownBanks(): HasMany
+    {
+        return $this->hasMany(GameOwnBank::class);
+    }
+
+    /** This game's own bank in a currency (default: the shop's). Null when never set up. */
+    public function ownBankFor(Currency|string|null $currency = null): ?GameOwnBank
+    {
+        $currency ??= $this->shop->currency;
+
+        return $this->ownBanks()
+            ->where('currency', $currency instanceof Currency ? $currency->value : $currency)
+            ->first();
+    }
+
+    /** The shop-wide pool this game settles against for the given shop currency. */
     public function bank(): ?GameBank
     {
         return $this->shop->bank($this->shop->currency);

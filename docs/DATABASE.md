@@ -204,12 +204,26 @@ Optional per-player pool for individual-RTP control — the standard "personal
 bank" feature these platforms grow into. Mirrors `game_banks` keyed by user.
 
 `user_id`, `shop_id`, `currency`, `slots`, `little`, `table_bank`, `bonus`,
-`fish`, `temp_rtp` nullable, `is_active` boolean (when true, this player's spins
-settle against this bank instead of the shop bank), unique `(user_id, currency)`,
+`fish`, `temp_rtp` nullable, `is_active` boolean (when true, this player's
+stakes feed and wins drain this bank instead of the shop bank), unique `(user_id, currency)`,
 timestamps.
 
 > ⚠️ This table is my reconstruction. If `w_user_bank` exists in another install,
 > send `SHOW CREATE TABLE w_user_bank` and I'll reconcile.
+
+### `game_own_banks`
+Optional per-game manipulation bank. One row per
+`(game, currency)`.
+
+`game_id`, `currency`, `balance` decimal(20,4) (one balance, since a game settles
+against one pool), `temp_rtp` nullable, `is_active` boolean, unique
+`(game_id, currency)`, timestamps.
+
+While active the game is a closed loop: the bank share of every stake feeds this
+row and every win is paid from it, including for players with an active
+`user_banks` row (only that row's `temp_rtp` still applies). It is never swept to
+profit. Without one, the player's active `user_banks` row is the closed loop in
+the same way, else the shop's `game_banks` pool. Admin moves are `transactions` rows with `source = game_own_bank`.
 
 ---
 
