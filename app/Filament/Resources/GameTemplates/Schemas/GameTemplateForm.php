@@ -10,6 +10,7 @@ use App\Enums\GameEngine;
 use App\Enums\ScaleMode;
 use App\Enums\ViewState;
 use App\Enums\Volatility;
+use App\Filament\Forms\BetOptionsField;
 use App\Filament\Forms\JsonField;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -127,8 +128,8 @@ class GameTemplateForm
                 Section::make('Defaults for cloned games')
                     ->columns(2)
                     ->schema([
-                        JsonField::make('default_bet_options', 'Bet options')
-                            ->rows(2)->helperText('JSON array, e.g. [10, 20, 50, 100, 200]. Fixed "credit" values — the same for every currency.'),
+                        BetOptionsField::make('default_bet_options', 'Bet options')
+                            ->helperText('Fixed "credit" values — the same for every currency. Sorted from low to high on save.'),
                         TextInput::make('default_denomination')->numeric()->default(1)->required(),
                         Select::make('pricing_currency')
                             ->options(Currency::options())

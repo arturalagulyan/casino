@@ -7,6 +7,7 @@ use App\Enums\Currency;
 use App\Enums\GameLabel;
 use App\Enums\ScaleMode;
 use App\Enums\ViewState;
+use App\Filament\Forms\BetOptionsField;
 use App\Filament\Forms\JsonField;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -59,7 +60,7 @@ class GameForm
                 Section::make('Bet & denomination')
                     ->columns(2)
                     ->schema([
-                        JsonField::make('bet_options')->rows(2)->helperText('JSON array — blank inherits the template.'),
+                        BetOptionsField::make('bet_options')->helperText('No bets here = inherit the template. Sorted from low to high on save.'),
                         TextInput::make('denomination')->numeric()->default(1)->required(),
                         Select::make('pricing_currency')
                             ->options(Currency::options())
