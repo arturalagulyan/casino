@@ -46,7 +46,8 @@ FROM php:8.4-fpm-alpine AS app
 ARG GITHUB_TOKEN=""
 
 # System deps + PHP extensions (install-php-extensions pulls sources from GitHub;
-# the token keeps it off the unauthenticated rate limit).
+# the token keeps it off the unauthenticated rate limit). redis is pinned: the
+# installer cannot answer the new "phpser" prompt of 6.4.0, which breaks the build.
 COPY --from=mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/
 RUN apk add --no-cache su-exec \
  && GITHUB_API_TOKEN="$GITHUB_TOKEN" install-php-extensions \
@@ -59,7 +60,7 @@ RUN apk add --no-cache su-exec \
       exif \
       pcntl \
       opcache \
-      redis
+      redis-6.3.0
 
 WORKDIR /var/www/html
 
