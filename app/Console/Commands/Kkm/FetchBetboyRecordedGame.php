@@ -98,6 +98,12 @@ abstract class FetchBetboyRecordedGame extends Command
         return (int) ceil($rounds / 3);
     }
 
+    /** The lobby category the games go in (its external_ref). */
+    protected function categoryRef(): string
+    {
+        return 'betboy:'.Str::slug($this->provider());
+    }
+
     /** Rounds the bought feature `$mode`'s library is filled to (by default modeRounds()). @param array<string, mixed> $config */
     protected function modeTarget(string $mode, array $config, int $rounds): int
     {
@@ -263,7 +269,7 @@ abstract class FetchBetboyRecordedGame extends Command
         $this->afterLibrary($gameKey, (array) $template->bonus_config[$k]);
 
         // 6. games
-        $category = Category::where('external_ref', 'betboy:'.Str::slug($this->provider()))->first()
+        $category = Category::where('external_ref', $this->categoryRef())->first()
             ?? Category::firstOrCreate(['slug' => Str::slug($this->provider())], ['title' => $this->provider(), 'position' => 3]);
         foreach ((array) $this->option('category') as $name) {
             $template->tags()->syncWithoutDetaching([Tag::firstOrCreate(['slug' => Str::slug((string) $name)], ['name' => (string) $name, 'position' => 10])->id]);

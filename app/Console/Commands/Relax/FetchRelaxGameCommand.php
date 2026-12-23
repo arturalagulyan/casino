@@ -45,6 +45,12 @@ class FetchRelaxGameCommand extends FetchBetboyRecordedGame
         return 'Relax';
     }
 
+    /** Betboy's lobby category is "relax_gaming", not the provider name's slug. */
+    protected function categoryRef(): string
+    {
+        return 'betboy:relax_gaming';
+    }
+
     protected function protocol(): ClientProtocol
     {
         return ClientProtocol::Relax;
