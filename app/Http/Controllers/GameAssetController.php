@@ -377,6 +377,44 @@ HTML;
                 ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
         }
 
+        // Push Gaming: our page (Betboy's launch page, see PushGamingMirror) frames the
+        // client, {{PG_CLIENT}}, which reads its server (REQUESTURL) and the operator
+        // frame (MESHURL) off its own URL — and its folder: it has to be the bundle's file
+        if ($config->clientProtocol() === ClientProtocol::PushGaming) {
+            $root = url("/games/{$code}~v{$bundle->version}").'/';
+            $src = "{$root}client/index.html?REQUESTURL=".url("/pushgaming/{$session->token}/engine")."?&MESHURL={$root}mesh.html?lang=en&".http_build_query([
+                'igpCode' => (string) ($config->bonusConfig()['pushgaming']['setup']['settings']['igpCode'] ?? 'sg-softgame'), 'guest' => 'false', 'mode' => 'real',
+                'lang' => 'en', 'country' => 'FI', 'meshSessionId' => $session->token, 'playerId' => (string) $user->id, 'authToken' => $session->token,
+            ]);
+            $html = str_replace('{{PG_CLIENT}}', e($src), $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // Betsoft: our page (Betboy's launch page, see BetsoftMirror) frames the client,
+        // {{BS_CLIENT}}, which has its server's URL in its query
+        if ($config->clientProtocol() === ClientProtocol::Betsoft) {
+            $key = (string) ($config->bonusConfig()['betsoft']['game_key'] ?? '');
+            $src = url("/games/{$code}~v{$bundle->version}/bs/{$key}/index.html").'?SERVLET='.rawurlencode(url("/betsoft/{$session->token}/spin")).'&LANG=en&SID='.$session->token;
+            $html = str_replace('{{BS_CLIENT}}', e($src), $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
+        // Nolimit City: our page (Betboy's launch page, see NolimitMirror) names the
+        // bundle ({{NL_ROOT}}) and the game server ({{NL_SESSION}}), in the query it
+        // keeps its options in too ({{NL_CDN}}, {{NL_HOST}})
+        if ($config->clientProtocol() === ClientProtocol::Nolimit) {
+            $root = url("/games/{$code}~v{$bundle->version}");
+            $server = url("/nolimit/{$session->token}");
+            $html = str_replace(['{{NL_ROOT}}', '{{NL_CDN}}', '{{NL_SESSION}}', '{{NL_HOST}}'], ["{$root}/", rawurlencode($root), $server, rawurlencode($server)], $html);
+
+            return response($this->injectHead($html, $this->jackpotTickerSnippet($game, $user)))
+                ->header('Content-Type', 'text/html')->header('Cache-Control', 'no-store');
+        }
+
         // Mascot: our page (Betboy's launch page, see MascotMirror) names its <base>
         // {{MS_ROOT}} and its game server (window.serverUrl) {{MS_SERVER}}
         if ($config->clientProtocol() === ClientProtocol::Mascot) {

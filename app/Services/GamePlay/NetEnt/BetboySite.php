@@ -3,6 +3,7 @@
 namespace App\Services\GamePlay\NetEnt;
 
 use GuzzleHttp\Cookie\CookieJar;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -16,6 +17,9 @@ use RuntimeException;
  */
 class BetboySite
 {
+    /** Seconds from one importer's launch to the next. */
+    private const int LAUNCH_GAP = 75;
+
     private const string BASE = 'https://betboy.fun';
 
     private ?CookieJar $jar = null;
@@ -110,7 +114,15 @@ class BetboySite
      */
     public function launchUrl(string $stringId, string $device = 'desktop'): string
     {
-        return (string) $this->run($stringId, $device)['url'];
+        // one importer launches at a time, the next a while later: some forty launches
+        // in a few minutes got us an hour without any (see run())
+        return (string) Cache::lock('betboy:launch', 1800)->block(3600, function () use ($stringId, $device) {
+            sleep(max(0, (int) Cache::get('betboy:launched_at') + self::LAUNCH_GAP - time()));
+            $url = $this->run($stringId, $device)['url'];
+            Cache::put('betboy:launched_at', time(), 3600);
+
+            return $url;
+        });
     }
 
     /** @return array<string, mixed> Game.run's result for a DEMO launch (with a non-empty url) */

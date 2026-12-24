@@ -21,9 +21,12 @@ use App\Services\GamePlay\Protocol\MerkurProtocol;
 use App\Services\GamePlay\Protocol\MicrogamingProtocol;
 use App\Services\GamePlay\Protocol\NetEntProtocol;
 use App\Services\GamePlay\Protocol\NextgenProtocol;
+use App\Services\GamePlay\Protocol\BetsoftProtocol;
+use App\Services\GamePlay\Protocol\NolimitProtocol;
 use App\Services\GamePlay\Protocol\NovolineProtocol;
 use App\Services\GamePlay\Protocol\PlayNGoProtocol;
 use App\Services\GamePlay\Protocol\PlaysonProtocol;
+use App\Services\GamePlay\Protocol\PushGamingProtocol;
 use App\Services\GamePlay\Protocol\RelaxProtocol;
 use App\Services\GamePlay\Protocol\PlaytechNgmProtocol;
 use App\Services\GamePlay\Protocol\PragmaticPlayProtocol;
@@ -391,6 +394,31 @@ enum ClientProtocol: string
      */
     case Relax = 'relax';
 
+    /**
+     * Push Gaming's games as Betboy serves them: JSON over HTTP on `REQUESTURL/<path>`
+     * (sessions, settings, actions-v2 — a whole round per action unless it waits for
+     * the player's choice); ours: /pushgaming/{session}/engine?. Rounds are served
+     * from an outcome library recorded on a Betboy demo session ({@see PushGamingProtocol}).
+     */
+    case PushGaming = 'pushgaming';
+
+    /**
+     * Nolimit City's game server as Betboy runs it: {@see NolimitProtocol}. The client
+     * opens a WebSocket its server names (`socket.php`) and sends RC4-scrambled JSON
+     * (init, normalBet, featureBet, zeroBet); the mirrored client's goes over HTTP:
+     * /nolimit/{session}/ws. Rounds are served from an outcome library recorded on a
+     * Betboy demo session.
+     */
+    case Nolimit = 'nolimit';
+
+    /**
+     * Betsoft's game server as Betboy runs it: {@see BetsoftProtocol}. A form POST per
+     * command (ENTER, PLACEBET, DOBONUS…), answered with a query string; ours:
+     * /betsoft/{session}/spin. Rounds are served from an outcome library recorded on
+     * a Betboy demo session.
+     */
+    case Betsoft = 'betsoft';
+
     public function label(): string
     {
         return match ($this) {
@@ -430,6 +458,9 @@ enum ClientProtocol: string
             self::Keno => 'Keno Austria (shared draws, form posts over HTTP)',
             self::Hacksaw => 'Hacksaw Gaming (RGS JSON over HTTP)',
             self::Relax => 'Relax Gaming (JSON over HTTP)',
+            self::PushGaming => 'Push Gaming (JSON over HTTP)',
+            self::Nolimit => 'Nolimit City (WebSocket messages over HTTP)',
+            self::Betsoft => 'Betsoft (forms over HTTP)',
         };
     }
 

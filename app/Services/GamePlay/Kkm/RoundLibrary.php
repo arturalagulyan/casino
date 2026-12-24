@@ -24,6 +24,13 @@ use RuntimeException;
  */
 abstract class RoundLibrary
 {
+    /**
+     * Bought features (modes of their own) win nearly every time, so {@see
+     * ReturnSteering} has no losing rounds to steer them with: a library that
+     * sets this mixes theirs to the target instead ({@see share}).
+     */
+    protected bool $mixesBuys = false;
+
     /** @return class-string<T> */
     abstract protected function model(): string;
 
@@ -66,8 +73,11 @@ abstract class RoundLibrary
         if ($forced = Cache::pull("{$this->prefix()}:force:{$game}")) {
             return $this->model()::query()->findOrFail($forced);
         }
-        $round = $this->random($game, $mode);
-        $round = match (ReturnSteering::decide($stats, $rtpTarget, $round->win, $round->bet)) {
+        $share = $this->mixesBuys && $mode !== '' && $mode[0] !== '~' ? $this->share($game, $mode, $rtpTarget, $stats) : null;
+        $round = $share !== null
+            ? $this->random($game, $mode, side: [mt_rand() / mt_getrandmax() < $share ? '>' : '<=', $rtpTarget])
+            : $this->random($game, $mode);
+        $round = $share !== null ? $round : match (ReturnSteering::decide($stats, $rtpTarget, $round->win, $round->bet)) {
             ReturnSteering::LOSE => $this->random($game, $mode, 0) ?? $round,
             ReturnSteering::WIN => $this->random($game, $mode, null, true) ?? $round,
             default => $round,
@@ -79,16 +89,54 @@ abstract class RoundLibrary
         return $round;
     }
 
+    /**
+     * How often a round paying more than the target is to be served, the others
+     * the rest of the time, for the two to return the target on average. Null
+     * where ordinary steering gets there, or no mix can.
+     *
+     * @param  array{rounds: int, rtp: float, hit: float}  $stats
+     */
+    private function share(string $game, string $mode, float $target, array $stats): ?float
+    {
+        // (keyed by the library's size and return too: new rounds, a new share)
+        $key = implode(':', [$this->prefix(), 'share', $game, $mode, $target, $stats['rounds'], round($stats['rtp'], 4)]);
+
+        return Cache::remember($key, 600, function () use ($game, $mode, $target, $stats) {
+            ['rtp' => $rtp, 'hit' => $hit] = $stats;
+            $reached = $rtp >= $target
+                ? $this->query($game, $mode)->where('win', '<=', 0)->exists()
+                : $rtp > 0 && $hit < 1 && ($target - $rtp) * $hit <= (1 - $hit) * $rtp;
+            if ($reached) {
+                return ['share' => null];
+            }
+            $mean = function (string $side) use ($game, $mode, $target): ?float {
+                $q = $this->query($game, $mode)->whereRaw("win * 100 {$side} ? * bet", [$target]);
+                $bet = (float) (clone $q)->sum('bet');
+
+                return $bet > 0 ? 100 * (float) $q->sum('win') / $bet : null;
+            };
+            [$low, $high] = [$mean('<='), $mean('>')];
+
+            return ['share' => $low === null || $high === null ? null : max(0.0, min(1.0, ($target - $low) / ($high - $low)))];
+        })['share'];
+    }
+
     /** @return \Illuminate\Database\Eloquent\Builder<T> */
     private function query(string $game, string $mode)
     {
         return $this->model()::query()->where('game_key', $game)->where('mode', $mode);
     }
 
-    /** @return T|null */
-    private function random(string $game, string $mode, ?int $maxWin = null, bool $winning = false): ?Model
+    /**
+     * @param  array{0: '>'|'<=', 1: float}|null  $side  only rounds returning more, or no more, than so many percent
+     * @return T|null
+     */
+    private function random(string $game, string $mode, ?int $maxWin = null, bool $winning = false, ?array $side = null): ?Model
     {
         $q = $this->query($game, $mode);
+        if ($side !== null) {
+            $q->whereRaw("win * 100 {$side[0]} ? * bet", [$side[1]]);
+        }
         if ($maxWin !== null) {
             $q->where('win', '<=', $maxWin);
         }

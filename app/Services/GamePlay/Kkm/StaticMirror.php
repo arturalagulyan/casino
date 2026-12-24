@@ -23,6 +23,9 @@ abstract class StaticMirror
     /** @var list<string> */
     protected array $missing = [];
 
+    /** @var list<string> neither fetched nor refused (a timeout, a server error): there may be such a file */
+    protected array $unanswered = [];
+
     /** @var array<string, true> files already written (bundle-relative) */
     protected array $written = [];
 
@@ -34,6 +37,7 @@ abstract class StaticMirror
         $this->progress = $progress;
         $this->fetched = 0;
         $this->missing = [];
+        $this->unanswered = [];
         $this->written = [];
         File::deleteDirectory($outDir);
         File::ensureDirectoryExists($outDir);
@@ -60,11 +64,17 @@ abstract class StaticMirror
             ));
             foreach ($chunk as $rel) {
                 $r = $responses[$rel] ?? null;
+                if (! $r instanceof Response || $r->serverError()) {   // busy: once more, alone
+                    $r = rescue(fn () => Http::withUserAgent('Mozilla/5.0')->timeout(120)->retry(3, 3000, throw: false)->get($base.self::encode($rel)), null, false);
+                }
                 if (! $r instanceof Response || ! $r->successful()) {
                     if ($required) {
                         throw new RuntimeException("{$base}{$rel}: ".($r instanceof Response ? 'HTTP '.$r->status() : 'no response'));
                     }
                     $this->missing[] = $prefix.$rel;
+                    if (! $r instanceof Response || $r->serverError()) {
+                        $this->unanswered[] = $prefix.$rel;
+                    }
 
                     continue;
                 }
@@ -127,6 +137,14 @@ abstract class StaticMirror
         }
 
         return implode('/', $parts);
+    }
+
+    /** Not a bundle to serve while the host left files unanswered. */
+    protected function assertAnswered(): void
+    {
+        if ($this->unanswered !== []) {
+            throw new RuntimeException(count($this->unanswered).' files without an answer, e.g. '.implode(', ', array_slice($this->unanswered, 0, 3)).' — try again');
+        }
     }
 
     /** @return array{files: int, fetched: int, missing: list<string>} */

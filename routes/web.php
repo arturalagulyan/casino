@@ -20,6 +20,9 @@ use App\Http\Controllers\IgrosoftController;
 use App\Http\Controllers\KajotController;
 use App\Http\Controllers\KonamiController;
 use App\Http\Controllers\HacksawController;
+use App\Http\Controllers\BetsoftController;
+use App\Http\Controllers\NolimitController;
+use App\Http\Controllers\PushGamingController;
 use App\Http\Controllers\RelaxController;
 use App\Http\Controllers\MascotController;
 use App\Http\Controllers\PlaysonController;
@@ -268,6 +271,23 @@ Route::match(['get', 'post'], 'hacksaw/{token}/{path}', [HacksawController::clas
 Route::match(['get', 'post'], 'relax/{token}/engine', [RelaxController::class, 'engine'])->name('games.server.relax');
 Route::get('relax/{token}/cdnconfig', [RelaxController::class, 'cdnconfig']);
 Route::get('relax/{token}/clientconfig', [RelaxController::class, 'clientconfig']);
+
+/*
+ * Push Gaming: the client calls its server `engine?/<path>` (sessions, settings, actions-v2…),
+ * REQUESTURL in its frame's URL.
+ */
+Route::match(['get', 'post', 'put'], 'pushgaming/{token}/engine', [PushGamingController::class, 'engine'])->name('games.server.pushgaming');
+
+/*
+ * Nolimit City: `{SESSION}/socket.php` names the client's socket; its messages come one a request.
+ */
+Route::post('nolimit/{token}/socket', [NolimitController::class, 'open'])->name('games.server.nolimit');
+Route::post('nolimit/{token}/ws', [NolimitController::class, 'message']);
+
+/*
+ * Betsoft: every command of the client is a form posted to its server (SERVLET_URL).
+ */
+Route::post('betsoft/{token}/spin', [BetsoftController::class, 'spin'])->name('games.server.betsoft');
 
 /*
  * Crash games (Aviator, JetX, Rocketman, Plinko): what each client asks its session
